@@ -12,4 +12,4 @@ Download `Aux.ipa` from the latest release and install it in LiveContainer.
 
 ## Status
 
-0.1.0 is a background audio test, not the app yet. See `CHANGELOG.md`.
+See `CHANGELOG.md`. Background audio and lock screen controls were confirmed working in LiveContainer in 0.1.0.

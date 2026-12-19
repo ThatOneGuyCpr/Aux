@@ -1,100 +1,78 @@
 import AVFoundation
 import MediaPlayer
 import Observation
+import SwiftData
 import SwiftUI
 import UIKit
 
-/// Result of one trip to the background with audio playing.
-struct BackgroundVerdict {
-    enum Outcome { case passed, stopped, partial, tooShort }
-    let outcome: Outcome
-    let secondsAway: Double
-    let secondsPlayed: Double
-    let expected: Double
-
-    var title: String {
-        switch outcome {
-        case .passed: "Background playback works"
-        case .stopped: "Audio stopped in the background"
-        case .partial: "Audio stopped partway"
-        case .tooShort: "Stay away longer"
-        }
-    }
-
-    var detail: String {
-        let away = Int(secondsAway.rounded()), played = Int(secondsPlayed.rounded()), want = Int(expected.rounded())
-        switch outcome {
-        case .passed: return "Away \(away)s, played \(played)s of the \(want)s expected."
-        case .stopped: return "Away \(away)s, but only \(played)s of audio played."
-        case .partial: return "Away \(away)s, played \(played)s of the \(want)s expected."
-        case .tooShort: return "You were away \(away)s. Lock the phone for at least 30 seconds."
-        }
-    }
+enum SleepTimer: Equatable {
+    case off
+    case at(Date)
+    case endOfEpisode
 }
 
 @MainActor
 @Observable
 final class PlayerEngine {
-    private(set) var episode: Episode?
-    private(set) var showTitle = ""
-    private(set) var artworkURL: URL?
+    private(set) var current: Episode?
     private(set) var isPlaying = false
     private(set) var currentTime: Double = 0
     private(set) var duration: Double = 0
-    private(set) var rate: Float = 1.0
-    private(set) var verdict: BackgroundVerdict?
-    private(set) var log: [String] = []
+    private(set) var rate: Float
+    private(set) var chapters: [Chapter] = []
+    private(set) var tint: Color = Color(white: 0.16)
+    private(set) var sleepTimer: SleepTimer = .off
 
-    static let speeds: [Float] = [1.0, 1.2, 1.5, 2.0]
+    static let speeds: [Float] = [0.8, 1.0, 1.2, 1.5, 1.8, 2.0]
 
+    @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let player = AVPlayer()
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
-    @ObservationIgnored private var itemObservation: NSKeyValueObservation?
     @ObservationIgnored private var tokens: [NSObjectProtocol] = []
     @ObservationIgnored private var artwork: MPMediaItemArtwork?
-    @ObservationIgnored private var backgroundMark: (wall: Date, media: Double, playing: Bool)?
     @ObservationIgnored private var sessionConfigured = false
+    @ObservationIgnored private var ticks = 0
+    @ObservationIgnored private var loadToken = UUID()
 
-    init() {
+    private static let rateKey = "auxPlaybackRate"
+
+    init(context: ModelContext) {
+        self.context = context
+        let saved = UserDefaults.standard.float(forKey: Self.rateKey)
+        rate = saved > 0 ? saved : 1.0
         player.automaticallyWaitsToMinimizeStalling = true
         configureRemoteCommands()
         observePlayer()
         observeSession()
-        note("Engine ready. Process: \(ProcessInfo.processInfo.processName)")
+        restoreLastEpisode()
+    }
+
+    // MARK: Derived state
+
+    var currentChapter: Chapter? {
+        chapters.last { $0.start <= currentTime + 0.5 }
+    }
+
+    var remaining: Double { max(duration - currentTime, 0) }
+
+    func isCurrent(_ episode: Episode) -> Bool {
+        current?.key == episode.key
+    }
+
+    /// Live position for the playing episode, stored position for the rest.
+    func position(of episode: Episode) -> Double {
+        isCurrent(episode) ? currentTime : episode.position
     }
 
     // MARK: Playback
 
-    func play(_ episode: Episode, show: String, showArtwork: URL?) {
-        configureSessionIfNeeded()
-        self.episode = episode
-        showTitle = show
-        artworkURL = episode.artworkURL ?? showArtwork
-        duration = episode.duration ?? 0
-        currentTime = 0
-        verdict = nil
-        artwork = nil
-
-        let item = AVPlayerItem(url: episode.audioURL)
-        itemObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
-            let status = item.status
-            let error = item.error?.localizedDescription
-            Task { @MainActor in self?.itemStatusChanged(status, error: error) }
+    func play(_ episode: Episode) {
+        if isCurrent(episode) {
+            resume()
+            return
         }
-        player.replaceCurrentItem(with: item)
-        player.defaultRate = rate
-        player.play()
-        note("Play: \(episode.title)")
-        updateNowPlaying()
-        loadArtwork()
-
-        Task {
-            if let loaded = try? await item.asset.load(.duration), loaded.isNumeric, loaded.seconds > 0 {
-                duration = loaded.seconds
-                updateNowPlaying()
-            }
-        }
+        load(episode, autoplay: true)
     }
 
     func togglePlayPause() {
@@ -102,13 +80,23 @@ final class PlayerEngine {
     }
 
     func resume() {
-        guard player.currentItem != nil else { return }
-        configureSessionIfNeeded()
+        guard let current else { return }
+        if player.currentItem == nil {
+            load(current, autoplay: true)
+            return
+        }
+        configureSession()
+        if current.isPlayed {
+            current.isPlayed = false
+            seek(to: 0)
+        }
+        current.lastPlayedAt = .now
         player.play()
     }
 
     func pause() {
         player.pause()
+        savePosition()
     }
 
     func skip(by seconds: Double) {
@@ -116,70 +104,192 @@ final class PlayerEngine {
     }
 
     func seek(to seconds: Double) {
-        let upper = duration > 0 ? duration : .greatestFiniteMagnitude
-        let target = min(max(seconds, 0), upper)
+        let upper = duration > 0 ? duration - 1 : .greatestFiniteMagnitude
+        let target = min(max(seconds, 0), max(upper, 0))
         currentTime = target
-        player.seek(to: CMTime(seconds: target, preferredTimescale: 600)) { [weak self] _ in
+        current?.position = target
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
             Task { @MainActor in self?.updateNowPlaying() }
         }
     }
 
-    func cycleSpeed() {
-        let index = Self.speeds.firstIndex(of: rate) ?? 0
-        setRate(Self.speeds[(index + 1) % Self.speeds.count])
-    }
-
     func setRate(_ newRate: Float) {
         rate = newRate
+        UserDefaults.standard.set(newRate, forKey: Self.rateKey)
         player.defaultRate = newRate
-        if isPlaying { player.rate = newRate }
+        if player.rate > 0 { player.rate = newRate }
         updateNowPlaying()
     }
 
-    // MARK: Background check
+    func setSleepTimer(_ timer: SleepTimer) {
+        sleepTimer = timer
+    }
 
-    func scenePhaseChanged(_ phase: ScenePhase) {
-        switch phase {
-        case .background:
-            backgroundMark = (Date(), player.currentTime().seconds, isPlaying)
-            note("Entered background (playing: \(isPlaying ? "yes" : "no"))")
-        case .active:
-            guard let mark = backgroundMark else { return }
-            backgroundMark = nil
-            let away = Date().timeIntervalSince(mark.wall)
-            let played = player.currentTime().seconds - mark.media
-            note("Back in foreground after \(Int(away))s, \(Int(played))s of audio played")
-            guard mark.playing else { return }
-            let expected = away * Double(rate)
-            let outcome: BackgroundVerdict.Outcome
-            if away < 20 {
-                outcome = .tooShort
-            } else if played >= expected * 0.8 {
-                outcome = .passed
-            } else if played < 3 {
-                outcome = .stopped
-            } else {
-                outcome = .partial
-            }
-            verdict = BackgroundVerdict(outcome: outcome, secondsAway: away, secondsPlayed: played, expected: expected)
-        default:
-            break
+    func setSleepTimer(minutes: Int) {
+        sleepTimer = .at(Date().addingTimeInterval(Double(minutes) * 60))
+    }
+
+    func markPlayed(_ episode: Episode) {
+        episode.isPlayed = true
+        episode.isNew = false
+        episode.position = 0
+        episode.queueOrder = nil
+        if isCurrent(episode) {
+            player.pause()
+            currentTime = 0
         }
+    }
+
+    func markUnplayed(_ episode: Episode) {
+        episode.isPlayed = false
+        episode.position = 0
+    }
+
+    private func load(_ episode: Episode, autoplay: Bool) {
+        savePosition()
+        let token = UUID()
+        loadToken = token
+
+        current = episode
+        chapters = []
+        artwork = nil
+        duration = episode.duration
+        if episode.isPlayed || (episode.duration > 0 && episode.position > episode.duration - 15) {
+            episode.isPlayed = false
+            episode.position = 0
+        }
+        currentTime = episode.position
+        if autoplay {
+            episode.lastPlayedAt = .now
+            episode.isNew = false
+            episode.queueOrder = nil
+        }
+
+        guard let url = episode.streamURL else { return }
+        let item = AVPlayerItem(url: url)
+        item.preferredForwardBufferDuration = 60
+        player.replaceCurrentItem(with: item)
+        player.defaultRate = rate
+        if episode.position > 1 {
+            player.seek(to: CMTime(seconds: episode.position, preferredTimescale: 600))
+        }
+        if autoplay {
+            configureSession()
+            player.play()
+        }
+        updateNowPlaying()
+
+        let chaptersURL = episode.chaptersURL
+        let artworkURL = episode.artwork
+        Task {
+            if let loaded = try? await item.asset.load(.duration), loaded.isNumeric, loaded.seconds > 0, loadToken == token {
+                duration = loaded.seconds
+                if abs(episode.duration - loaded.seconds) > 2 { episode.duration = loaded.seconds }
+                updateNowPlaying()
+            }
+        }
+        Task {
+            let found = await ChapterLoader.load(jsonURL: chaptersURL, asset: item.asset)
+            if loadToken == token { chapters = found }
+        }
+        Task {
+            if let artworkURL, let image = await ImageCache.shared.image(artworkURL), loadToken == token {
+                artwork = Self.makeArtwork(image)
+                updateNowPlaying()
+            }
+            if let color = await ImageCache.shared.tint(artworkURL), loadToken == token {
+                tint = color
+            }
+        }
+    }
+
+    /// Brings back the last unfinished episode, paused, so the mini player has it.
+    private func restoreLastEpisode() {
+        var descriptor = FetchDescriptor<Episode>(predicate: #Predicate { $0.lastPlayedAt != nil && !$0.isPlayed },
+                                                  sortBy: [SortDescriptor(\.lastPlayedAt, order: .reverse)])
+        descriptor.fetchLimit = 1
+        if let episode = try? context.fetch(descriptor).first {
+            load(episode, autoplay: false)
+        }
+    }
+
+    private func finishedCurrent() {
+        guard let finished = current else { return }
+        finished.isPlayed = true
+        finished.isNew = false
+        finished.position = 0
+        currentTime = 0
+        try? context.save()
+
+        if sleepTimer == .endOfEpisode {
+            sleepTimer = .off
+            return
+        }
+        if let next = queue().first {
+            load(next, autoplay: true)
+        }
+    }
+
+    private func savePosition() {
+        guard let current, player.currentItem != nil else { return }
+        let time = player.currentTime().seconds
+        if time.isFinite, time > 0 { current.position = time }
+        if duration > 60, current.position > duration - 20 {
+            current.isPlayed = true
+            current.position = 0
+        }
+        try? context.save()
+    }
+
+    func appDidEnterBackground() {
+        savePosition()
+    }
+
+    // MARK: Up next
+
+    func queue() -> [Episode] {
+        let items = (try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate { $0.queueOrder != nil }))) ?? []
+        return items.sorted { ($0.queueOrder ?? 0) < ($1.queueOrder ?? 0) }
+    }
+
+    func addToQueue(_ episode: Episode) {
+        guard !isCurrent(episode) else { return }
+        let last = queue().last?.queueOrder ?? 0
+        episode.queueOrder = last + 1
+    }
+
+    func playNext(_ episode: Episode) {
+        guard !isCurrent(episode) else { return }
+        let first = queue().first?.queueOrder ?? 1
+        episode.queueOrder = first - 1
+    }
+
+    func removeFromQueue(_ episode: Episode) {
+        episode.queueOrder = nil
+    }
+
+    func moveQueue(_ items: [Episode], from source: IndexSet, to destination: Int) {
+        var reordered = items
+        reordered.move(fromOffsets: source, toOffset: destination)
+        for (index, episode) in reordered.enumerated() { episode.queueOrder = index + 1 }
+    }
+
+    func clearQueue() {
+        for episode in queue() { episode.queueOrder = nil }
     }
 
     // MARK: Audio session
 
-    private func configureSessionIfNeeded() {
+    private func configureSession() {
         let session = AVAudioSession.sharedInstance()
         do {
             if !sessionConfigured {
                 try session.setCategory(.playback, mode: .spokenAudio, policy: .longFormAudio)
                 sessionConfigured = true
-                note("Session: playback, spokenAudio, longFormAudio")
             }
             try session.setActive(true)
         } catch {
-            note("Session error: \(error.localizedDescription)")
+            print("Audio session error: \(error)")
         }
     }
 
@@ -190,77 +300,63 @@ final class PlayerEngine {
         tokens.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: .main) { [weak self] note in
             let typeRaw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
             let optionsRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
-            MainActor.assumeIsolated { self?.handleInterruption(typeRaw: typeRaw, optionsRaw: optionsRaw) }
+            MainActor.assumeIsolated {
+                guard let self, let typeRaw, let type = AVAudioSession.InterruptionType(rawValue: typeRaw) else { return }
+                switch type {
+                case .began:
+                    self.savePosition()
+                case .ended:
+                    if AVAudioSession.InterruptionOptions(rawValue: optionsRaw).contains(.shouldResume) { self.resume() }
+                @unknown default:
+                    break
+                }
+            }
         })
 
         tokens.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: session, queue: .main) { [weak self] note in
             let reasonRaw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             MainActor.assumeIsolated {
-                guard let self, let reasonRaw, let reason = AVAudioSession.RouteChangeReason(rawValue: reasonRaw) else { return }
-                if reason == .oldDeviceUnavailable {
-                    self.pause()
-                    self.note("Headphones disconnected, paused")
-                }
+                guard let reasonRaw, AVAudioSession.RouteChangeReason(rawValue: reasonRaw) == .oldDeviceUnavailable else { return }
+                self?.pause()
             }
         })
 
-        tokens.append(center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.note("Episode finished") }
+        tokens.append(center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] note in
+            let item = note.object as? AVPlayerItem
+            MainActor.assumeIsolated {
+                guard let self, item === self.player.currentItem else { return }
+                self.finishedCurrent()
+            }
         })
-    }
-
-    private func handleInterruption(typeRaw: UInt?, optionsRaw: UInt) {
-        guard let typeRaw, let type = AVAudioSession.InterruptionType(rawValue: typeRaw) else { return }
-        switch type {
-        case .began:
-            note("Interruption began")
-        case .ended:
-            let options = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
-            note("Interruption ended (resume: \(options.contains(.shouldResume) ? "yes" : "no"))")
-            if options.contains(.shouldResume) { resume() }
-        @unknown default:
-            break
-        }
     }
 
     // MARK: Player observation
 
     private func observePlayer() {
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
-            MainActor.assumeIsolated {
-                guard let self, time.isNumeric else { return }
-                self.currentTime = time.seconds
-            }
+            MainActor.assumeIsolated { self?.tick(time) }
         }
 
         statusObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
-            let status = player.timeControlStatus
-            let reason = player.reasonForWaitingToPlay?.rawValue
-            Task { @MainActor in self?.timeControlChanged(status, waitingReason: reason) }
+            let playing = player.timeControlStatus != .paused
+            Task { @MainActor in
+                guard let self, self.isPlaying != playing else { return }
+                self.isPlaying = playing
+                self.updateNowPlaying()
+            }
         }
     }
 
-    private func timeControlChanged(_ status: AVPlayer.TimeControlStatus, waitingReason: String?) {
-        let playing = status != .paused
-        let phase = UIApplication.shared.applicationState
-        let where_ = phase == .active ? "foreground" : "background"
-        switch status {
-        case .paused: note("Player paused (\(where_))")
-        case .playing: note("Player playing (\(where_))")
-        case .waitingToPlayAtSpecifiedRate: note("Player buffering: \(waitingReason ?? "unknown")")
-        @unknown default: break
+    private func tick(_ time: CMTime) {
+        guard time.isNumeric, player.currentItem != nil else { return }
+        currentTime = time.seconds
+        ticks += 1
+        if ticks % 20 == 0, isPlaying {
+            current?.position = currentTime
         }
-        if playing != isPlaying {
-            isPlaying = playing
-            updateNowPlaying()
-        }
-    }
-
-    private func itemStatusChanged(_ status: AVPlayerItem.Status, error: String?) {
-        switch status {
-        case .readyToPlay: note("Stream ready")
-        case .failed: note("Stream failed: \(error ?? "unknown error")")
-        default: break
+        if case .at(let deadline) = sleepTimer, Date() >= deadline {
+            sleepTimer = .off
+            pause()
         }
     }
 
@@ -281,34 +377,22 @@ final class PlayerEngine {
             MainActor.assumeIsolated { self?.togglePlayPause() }
             return .success
         }
-
         center.skipBackwardCommand.preferredIntervals = [15]
         center.skipBackwardCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.skip(by: -15)
-                self?.note("Remote: back 15")
-            }
+            MainActor.assumeIsolated { self?.skip(by: -15) }
             return .success
         }
         center.skipForwardCommand.preferredIntervals = [30]
         center.skipForwardCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.skip(by: 30)
-                self?.note("Remote: forward 30")
-            }
+            MainActor.assumeIsolated { self?.skip(by: 30) }
             return .success
         }
-
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             let position = event.positionTime
-            MainActor.assumeIsolated {
-                self?.seek(to: position)
-                self?.note("Remote: scrub to \(Int(position))s")
-            }
+            MainActor.assumeIsolated { self?.seek(to: position) }
             return .success
         }
-
         center.changePlaybackRateCommand.supportedPlaybackRates = Self.speeds.map { NSNumber(value: $0) }
         center.changePlaybackRateCommand.addTarget { [weak self] event in
             guard let event = event as? MPChangePlaybackRateCommandEvent else { return .commandFailed }
@@ -316,21 +400,19 @@ final class PlayerEngine {
             MainActor.assumeIsolated { self?.setRate(newRate) }
             return .success
         }
-
-        // Podcasts use skip buttons, not track skipping.
         center.nextTrackCommand.isEnabled = false
         center.previousTrackCommand.isEnabled = false
     }
 
     private func updateNowPlaying() {
-        guard let episode else {
+        guard let current else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             return
         }
         var info: [String: Any] = [
-            MPMediaItemPropertyTitle: episode.title,
-            MPMediaItemPropertyArtist: showTitle,
-            MPMediaItemPropertyAlbumTitle: showTitle,
+            MPMediaItemPropertyTitle: current.title,
+            MPMediaItemPropertyArtist: current.showTitle,
+            MPMediaItemPropertyAlbumTitle: current.showTitle,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(rate) : 0.0,
@@ -341,28 +423,8 @@ final class PlayerEngine {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 
-    private func loadArtwork() {
-        guard let url = artworkURL else { return }
-        let episodeID = episode?.id
-        Task {
-            guard let result = try? await URLSession.shared.data(from: url),
-                  let image = UIImage(data: result.0),
-                  episode?.id == episodeID else { return }
-            artwork = Self.makeArtwork(image)
-            updateNowPlaying()
-        }
-    }
-
     /// Built outside the main actor: the system calls this handler on a background queue.
     nonisolated private static func makeArtwork(_ image: UIImage) -> MPMediaItemArtwork {
         MPMediaItemArtwork(boundsSize: image.size) { _ in image }
-    }
-
-    // MARK: Log
-
-    func note(_ message: String) {
-        let stamp = Date().formatted(date: .omitted, time: .standard)
-        log.insert("\(stamp)  \(message)", at: 0)
-        if log.count > 80 { log.removeLast(log.count - 80) }
     }
 }

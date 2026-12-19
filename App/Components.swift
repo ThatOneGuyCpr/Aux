@@ -1,0 +1,209 @@
+import SwiftUI
+
+/// The play pill used on every episode row: duration, time left, or played.
+struct PlayPill: View {
+    @Environment(PlayerEngine.self) private var engine
+    let episode: Episode
+
+    var body: some View {
+        let current = engine.isCurrent(episode)
+        let playing = current && engine.isPlaying
+        let position = engine.position(of: episode)
+        let length = current && engine.duration > 0 ? engine.duration : episode.duration
+        let started = !episode.isPlayed && position > 1 && length > 0
+
+        Button {
+            current ? engine.togglePlayPause() : engine.play(episode)
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: playing ? "pause.fill" : "play.fill")
+                    .font(.system(size: 10, weight: .bold))
+                if started {
+                    ProgressCapsule(value: position / length)
+                        .frame(width: 34, height: 4)
+                    Text("\(formatLength(length - position)) left")
+                } else if episode.isPlayed {
+                    Text("Played")
+                } else if length > 0 {
+                    Text(formatLength(length))
+                } else {
+                    Text("Play")
+                }
+            }
+            .font(.footnote.weight(.bold))
+            .padding(.horizontal, 12)
+            .frame(height: 30)
+            .background(Capsule().fill(started || current ? Color.auxRed.opacity(0.2) : Color.white.opacity(0.1)))
+            .foregroundStyle(started || current ? Color.auxRed : Color.primary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(playing ? "Pause \(episode.title)" : "Play \(episode.title)")
+    }
+}
+
+struct ProgressCapsule: View {
+    let value: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.foreground.opacity(0.3))
+                Capsule().fill(.foreground).frame(width: geo.size.width * min(max(value, 0), 1))
+            }
+        }
+    }
+}
+
+struct DownloadButton: View {
+    @Environment(DownloadManager.self) private var downloads
+    let episode: Episode
+
+    var body: some View {
+        Group {
+            if episode.isDownloaded {
+                Menu {
+                    Button("Remove Download", systemImage: "trash", role: .destructive) { downloads.remove(episode) }
+                } label: {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.auxRed)
+                }
+                .accessibilityLabel("Downloaded")
+            } else if let progress = downloads.progress[episode.key] {
+                Button {
+                    downloads.cancel(episode)
+                } label: {
+                    ZStack {
+                        Circle().stroke(.secondary.opacity(0.4), lineWidth: 2)
+                        Circle().trim(from: 0, to: progress)
+                            .stroke(Color.auxRed, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        RoundedRectangle(cornerRadius: 1).fill(Color.auxRed).frame(width: 6, height: 6)
+                    }
+                    .frame(width: 19, height: 19)
+                    .animation(.linear(duration: 0.2), value: progress)
+                }
+                .accessibilityLabel("Downloading, tap to cancel")
+            } else {
+                Button {
+                    downloads.download(episode)
+                } label: {
+                    Image(systemName: "arrow.down.circle").foregroundStyle(.secondary)
+                }
+                .accessibilityLabel("Download")
+            }
+        }
+        .font(.title3)
+        .buttonStyle(.plain)
+        .frame(width: 30, height: 30)
+    }
+}
+
+/// Shared actions for an episode: context menus and swipe actions.
+struct EpisodeActions: View {
+    @Environment(PlayerEngine.self) private var engine
+    @Environment(DownloadManager.self) private var downloads
+    @Environment(Router.self) private var router
+    let episode: Episode
+    var showGoToShow = false
+
+    var body: some View {
+        Button(engine.isCurrent(episode) && engine.isPlaying ? "Pause" : "Play",
+               systemImage: engine.isCurrent(episode) && engine.isPlaying ? "pause" : "play") {
+            engine.isCurrent(episode) ? engine.togglePlayPause() : engine.play(episode)
+        }
+        if !engine.isCurrent(episode) {
+            Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { engine.playNext(episode) }
+            if episode.inQueue {
+                Button("Remove from Up Next", systemImage: "minus.circle") { engine.removeFromQueue(episode) }
+            } else {
+                Button("Add to Up Next", systemImage: "text.badge.plus") { engine.addToQueue(episode) }
+            }
+        }
+        Divider()
+        if episode.isPlayed {
+            Button("Mark as Unplayed", systemImage: "circle") { engine.markUnplayed(episode) }
+        } else {
+            Button("Mark as Played", systemImage: "checkmark.circle") { engine.markPlayed(episode) }
+        }
+        if episode.isDownloaded {
+            Button("Remove Download", systemImage: "trash", role: .destructive) { downloads.remove(episode) }
+        } else if !downloads.isDownloading(episode) {
+            Button("Download", systemImage: "arrow.down.circle") { downloads.download(episode) }
+        }
+        if showGoToShow, let podcast = episode.podcast {
+            Divider()
+            Button("Go to Show", systemImage: "square.stack") { router.open(podcast) }
+        }
+        if let link = URL(string: episode.link ?? episode.audioURL) {
+            ShareLink(item: link, subject: Text(episode.title)) { Label("Share Episode", systemImage: "square.and.arrow.up") }
+        }
+    }
+}
+
+struct EpisodeRow: View {
+    @Environment(PlayerEngine.self) private var engine
+    let episode: Episode
+    /// List style shows artwork and the show name, for lists that mix shows.
+    var showsPodcast = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            if showsPodcast {
+                ArtworkView(url: episode.artwork, cornerRadius: 8)
+                    .frame(width: 56, height: 56)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    if showsPodcast {
+                        Text(episode.showTitle).lineLimit(1)
+                    } else {
+                        Text(episodeDateLabel(episode.pubDate).uppercased()).tracking(0.6)
+                    }
+                    if episode.isNew && !episode.isPlayed {
+                        Circle().fill(Color.auxRed).frame(width: 6, height: 6).accessibilityLabel("New")
+                    }
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+                Text(episode.title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(episode.isPlayed ? .secondary : .primary)
+                    .lineLimit(2)
+                if !episode.summary.isEmpty {
+                    Text(episode.summary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                HStack(spacing: 10) {
+                    PlayPill(episode: episode)
+                    if episode.inQueue {
+                        Image(systemName: "list.bullet").font(.caption).foregroundStyle(.secondary)
+                            .accessibilityLabel("In Up Next")
+                    }
+                    Spacer()
+                    DownloadButton(episode: episode)
+                }
+                .padding(.top, 4)
+            }
+        }
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .contextMenu { EpisodeActions(episode: episode, showGoToShow: showsPodcast) }
+    }
+}
+
+struct SectionHeader: View {
+    let title: String
+    var showsChevron = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title).font(.title2.weight(.bold))
+            if showsChevron {
+                Image(systemName: "chevron.right").font(.headline.weight(.bold)).foregroundStyle(.secondary)
+            }
+        }
+        .foregroundStyle(.primary)
+    }
+}

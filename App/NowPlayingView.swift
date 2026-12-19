@@ -1,0 +1,490 @@
+import AVKit
+import MediaPlayer
+import SwiftData
+import SwiftUI
+
+struct NowPlayingView: View {
+    @Environment(PlayerEngine.self) private var engine
+    @Environment(Router.self) private var router
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var showingTranscript = false
+    @State private var showingQueue = false
+    @State private var showingChapters = false
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [engine.tint, engine.tint.mix(with: .black, by: 0.6)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+                .animation(.easeInOut(duration: 0.5), value: engine.tint)
+
+            if let episode = engine.current {
+                content(episode)
+            } else {
+                Text("Nothing playing").foregroundStyle(.secondary)
+            }
+        }
+        .foregroundStyle(.white)
+        .sheet(isPresented: $showingTranscript) {
+            if let episode = engine.current { TranscriptView(episode: episode) }
+        }
+        .sheet(isPresented: $showingQueue) { UpNextSheet() }
+        .sheet(isPresented: $showingChapters) { ChaptersSheet() }
+    }
+
+    private func content(_ episode: Episode) -> some View {
+        VStack(spacing: 0) {
+            Button {
+                dismiss()
+            } label: {
+                Capsule().fill(.white.opacity(0.4)).frame(width: 40, height: 5)
+                    .frame(width: 80, height: 30)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close player")
+
+            Spacer(minLength: 12)
+
+            ArtworkView(url: episode.artwork, cornerRadius: 14)
+                .shadow(color: .black.opacity(0.5), radius: 30, y: 18)
+                .scaleEffect(engine.isPlaying ? 1 : 0.86)
+                .animation(.spring(response: 0.45, dampingFraction: 0.7), value: engine.isPlaying)
+                .padding(.horizontal, 6)
+
+            Spacer(minLength: 24)
+
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(episode.title).font(.title3.weight(.bold)).lineLimit(1)
+                    Button(episode.showTitle) {
+                        if let podcast = episode.podcast { router.open(podcast) }
+                    }
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.68))
+                    .buttonStyle(.plain)
+                    .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                moreMenu(episode)
+            }
+
+            Scrubber(chapterTitle: engine.currentChapter?.title) { showingChapters = true }
+                .padding(.top, 22)
+
+            controls.padding(.top, 22)
+
+            HStack(spacing: 12) {
+                Image(systemName: "speaker.fill").font(.caption)
+                VolumeSlider().frame(height: 30)
+                Image(systemName: "speaker.wave.3.fill").font(.caption)
+            }
+            .foregroundStyle(.white.opacity(0.6))
+            .padding(.top, 22)
+
+            Spacer(minLength: 16)
+
+            bottomBar(episode)
+        }
+        .padding(.horizontal, 28)
+        .padding(.bottom, 8)
+    }
+
+    private var controls: some View {
+        HStack {
+            Button { engine.skip(by: -15) } label: {
+                Image(systemName: "gobackward.15").font(.system(size: 34, weight: .medium))
+                    .frame(width: 72, height: 72)
+            }
+            .accessibilityLabel("Back 15 seconds")
+            Spacer()
+            Button { engine.togglePlayPause() } label: {
+                Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 52))
+                    .frame(width: 88, height: 88)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .accessibilityLabel(engine.isPlaying ? "Pause" : "Play")
+            Spacer()
+            Button { engine.skip(by: 30) } label: {
+                Image(systemName: "goforward.30").font(.system(size: 34, weight: .medium))
+                    .frame(width: 72, height: 72)
+            }
+            .accessibilityLabel("Forward 30 seconds")
+        }
+        .buttonStyle(.plain)
+        .symbolEffect(.bounce, value: engine.isPlaying)
+        .padding(.horizontal, 8)
+    }
+
+    private func bottomBar(_ episode: Episode) -> some View {
+        HStack {
+            Menu {
+                Picker("Speed", selection: Binding(get: { engine.rate }, set: { engine.setRate($0) })) {
+                    ForEach(PlayerEngine.speeds, id: \.self) { speed in
+                        Text(formatSpeed(speed)).tag(speed)
+                    }
+                }
+            } label: {
+                Text(formatSpeed(engine.rate))
+                    .font(.footnote.weight(.heavy))
+                    .padding(.horizontal, 10)
+                    .frame(height: 32)
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.7), lineWidth: 1.5))
+            }
+            .accessibilityLabel("Playback speed \(formatSpeed(engine.rate))")
+            .frame(maxWidth: .infinity)
+
+            Button { showingTranscript = true } label: {
+                Image(systemName: "quote.bubble").font(.title3)
+            }
+            .disabled(episode.transcriptURL == nil)
+            .opacity(episode.transcriptURL == nil ? 0.35 : 1)
+            .accessibilityLabel("Transcript")
+            .frame(maxWidth: .infinity)
+
+            AirPlayButton()
+                .frame(width: 44, height: 44)
+                .frame(maxWidth: .infinity)
+
+            SleepTimerMenu()
+                .frame(maxWidth: .infinity)
+
+            Button { showingQueue = true } label: {
+                Image(systemName: "list.bullet").font(.title3)
+            }
+            .accessibilityLabel("Up Next")
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white.opacity(0.85))
+        .frame(height: 44)
+    }
+
+    private func moreMenu(_ episode: Episode) -> some View {
+        Menu {
+            if let podcast = episode.podcast {
+                Button("Go to Show", systemImage: "square.stack") { router.open(podcast) }
+            }
+            if !engine.chapters.isEmpty {
+                Button("Chapters", systemImage: "list.number") { showingChapters = true }
+            }
+            Button("Mark as Played", systemImage: "checkmark.circle") { engine.markPlayed(episode) }
+            if let link = URL(string: episode.link ?? episode.audioURL) {
+                ShareLink(item: link, subject: Text(episode.title)) { Label("Share Episode", systemImage: "square.and.arrow.up") }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.bold))
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(.white.opacity(0.14)))
+        }
+        .accessibilityLabel("More options")
+    }
+}
+
+// MARK: Scrubber
+
+private struct Scrubber: View {
+    @Environment(PlayerEngine.self) private var engine
+    let chapterTitle: String?
+    var onChapterTap: () -> Void
+
+    @State private var dragValue: Double?
+
+    var body: some View {
+        let duration = engine.duration
+        let value = dragValue ?? engine.currentTime
+        let fraction = duration > 0 ? min(max(value / duration, 0), 1) : 0
+
+        VStack(spacing: 8) {
+            GeometryReader { geo in
+                let width = geo.size.width
+                let height: CGFloat = dragValue == nil ? 6 : 10
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.22))
+                    Capsule().fill(.white.opacity(dragValue == nil ? 0.85 : 1)).frame(width: width * fraction)
+                    if duration > 0 {
+                        ForEach(engine.chapters.dropFirst()) { chapter in
+                            Rectangle()
+                                .fill(Color.black.opacity(0.45))
+                                .frame(width: 2, height: height)
+                                .offset(x: width * min(chapter.start / duration, 1) - 1)
+                        }
+                    }
+                }
+                .frame(height: height)
+                .clipShape(Capsule())
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { drag in
+                            guard duration > 0 else { return }
+                            dragValue = min(max(drag.location.x / width, 0), 1) * duration
+                        }
+                        .onEnded { _ in
+                            if let dragValue { engine.seek(to: dragValue) }
+                            dragValue = nil
+                        }
+                )
+                .animation(.snappy(duration: 0.2), value: dragValue == nil)
+            }
+            .frame(height: 22)
+
+            HStack(alignment: .firstTextBaseline) {
+                Text(formatClock(value)).frame(minWidth: 60, alignment: .leading)
+                Spacer(minLength: 4)
+                if let chapterTitle {
+                    Button(action: onChapterTap) {
+                        Text(chapterTitle).lineLimit(1).foregroundStyle(.white.opacity(0.85))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer(minLength: 4)
+                Text("-" + formatClock(max(duration - value, 0))).frame(minWidth: 60, alignment: .trailing)
+            }
+            .font(.caption.weight(.semibold).monospacedDigit())
+            .foregroundStyle(.white.opacity(0.62))
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Playback position")
+        .accessibilityValue("\(formatClock(value)) of \(formatClock(duration))")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: engine.skip(by: 30)
+            case .decrement: engine.skip(by: -15)
+            @unknown default: break
+            }
+        }
+    }
+}
+
+// MARK: Sleep timer
+
+private struct SleepTimerMenu: View {
+    @Environment(PlayerEngine.self) private var engine
+
+    private var isActive: Bool { engine.sleepTimer != .off }
+
+    var body: some View {
+        Menu {
+            if isActive {
+                Section(statusText) {
+                    Button("Turn Off Timer", systemImage: "xmark") { engine.setSleepTimer(.off) }
+                }
+            }
+            Section("Stop playing in") {
+                ForEach([5, 10, 15, 30, 45, 60], id: \.self) { minutes in
+                    Button(minutes == 60 ? "1 hour" : "\(minutes) minutes") { engine.setSleepTimer(minutes: minutes) }
+                }
+                Button("End of episode") { engine.setSleepTimer(.endOfEpisode) }
+            }
+        } label: {
+            Image(systemName: isActive ? "moon.zzz.fill" : "moon.zzz")
+                .font(.title3)
+                .foregroundStyle(isActive ? Color.auxRed : Color.white.opacity(0.85))
+        }
+        .accessibilityLabel(isActive ? "Sleep timer, \(statusText)" : "Sleep timer")
+    }
+
+    private var statusText: String {
+        switch engine.sleepTimer {
+        case .off: return "Off"
+        case .endOfEpisode: return "Stops at end of episode"
+        case .at(let date):
+            let minutes = max(Int((date.timeIntervalSinceNow / 60).rounded(.up)), 1)
+            return "Stops in \(minutes) min"
+        }
+    }
+}
+
+// MARK: System controls
+
+private struct AirPlayButton: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let view = AVRoutePickerView()
+        view.tintColor = UIColor.white.withAlphaComponent(0.85)
+        view.activeTintColor = UIColor(Color.auxRed)
+        view.prioritizesVideoDevices = false
+        return view
+    }
+
+    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
+}
+
+private struct VolumeSlider: UIViewRepresentable {
+    func makeUIView(context: Context) -> MPVolumeView {
+        let view = MPVolumeView(frame: .zero)
+        view.tintColor = .white
+        return view
+    }
+
+    func updateUIView(_ uiView: MPVolumeView, context: Context) {}
+}
+
+// MARK: Sheets
+
+private struct ChaptersSheet: View {
+    @Environment(PlayerEngine.self) private var engine
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(engine.chapters) { chapter in
+                Button {
+                    engine.seek(to: chapter.start)
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text(chapter.title)
+                            .fontWeight(engine.currentChapter == chapter ? .bold : .regular)
+                            .foregroundStyle(engine.currentChapter == chapter ? Color.auxRed : .primary)
+                        Spacer()
+                        Text(formatClock(chapter.start)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle("Chapters")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+private struct UpNextSheet: View {
+    @Environment(PlayerEngine.self) private var engine
+    @Environment(\.dismiss) private var dismiss
+    @Query(filter: #Predicate<Episode> { $0.queueOrder != nil }) private var queued: [Episode]
+
+    private var ordered: [Episode] { queued.sorted { ($0.queueOrder ?? 0) < ($1.queueOrder ?? 0) } }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let current = engine.current {
+                    Section("Now Playing") { QueueRow(episode: current) }
+                }
+                Section("Up Next") {
+                    if ordered.isEmpty {
+                        Text("Long-press any episode and choose Add to Up Next.").foregroundStyle(.secondary)
+                    }
+                    ForEach(ordered) { episode in
+                        QueueRow(episode: episode)
+                            .contentShape(Rectangle())
+                            .onTapGesture { engine.play(episode) }
+                    }
+                    .onMove { source, destination in engine.moveQueue(ordered, from: source, to: destination) }
+                    .onDelete { offsets in
+                        let items = ordered
+                        for index in offsets { engine.removeFromQueue(items[index]) }
+                    }
+                }
+            }
+            .navigationTitle("Up Next")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if !ordered.isEmpty { Button("Clear") { engine.clearQueue() } }
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+private struct QueueRow: View {
+    let episode: Episode
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ArtworkView(url: episode.artwork, cornerRadius: 6).frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(episode.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Text(episode.showTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+}
+
+private struct TranscriptView: View {
+    @Environment(PlayerEngine.self) private var engine
+    @Environment(\.dismiss) private var dismiss
+    let episode: Episode
+
+    @State private var cues: [TranscriptCue] = []
+    @State private var error: String?
+    @State private var follow = true
+
+    private var activeID: Int? {
+        guard engine.isCurrent(episode) else { return nil }
+        return cues.last { ($0.start ?? .infinity) <= engine.currentTime }?.id
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 18) {
+                        if cues.isEmpty && error == nil {
+                            ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                        }
+                        if let error {
+                            Text(error).foregroundStyle(.secondary)
+                        }
+                        ForEach(cues) { cue in
+                            VStack(alignment: .leading, spacing: 4) {
+                                if let speaker = cue.speaker {
+                                    Text(speaker.uppercased()).font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                                }
+                                Text(cue.text)
+                                    .font(.title3.weight(.semibold))
+                                    .foregroundStyle(cue.id == activeID ? Color.white : Color.white.opacity(0.45))
+                            }
+                            .id(cue.id)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                if let start = cue.start {
+                                    if !engine.isCurrent(episode) { engine.play(episode) }
+                                    engine.seek(to: start)
+                                    follow = true
+                                }
+                            }
+                        }
+                    }
+                    .padding(20)
+                }
+                .onChange(of: activeID) { _, id in
+                    guard follow, let id else { return }
+                    withAnimation(.easeInOut) { proxy.scrollTo(id, anchor: .center) }
+                }
+                .simultaneousGesture(DragGesture().onChanged { _ in follow = false })
+            }
+            .navigationTitle("Transcript")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if !follow && activeID != nil {
+                        Button("Follow Along") { follow = true }
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .task {
+            guard let url = episode.transcriptURL else {
+                error = "This episode has no transcript."
+                return
+            }
+            do {
+                cues = try await TranscriptLoader.load(url: url, type: episode.transcriptType)
+                if cues.isEmpty { error = "The transcript is empty." }
+            } catch {
+                self.error = "Couldn't load the transcript."
+            }
+        }
+    }
+}

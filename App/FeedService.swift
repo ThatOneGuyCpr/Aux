@@ -1,0 +1,249 @@
+import Foundation
+import SwiftData
+
+/// Network side of feeds. Runs off the main actor.
+enum FeedFetcher {
+    enum Outcome: Sendable {
+        case notModified
+        case feed(ParsedFeed, etag: String?, lastModified: String?)
+    }
+
+    static let userAgent = "Aux/1.0 (iPhone podcast app)"
+
+    /// Turns pasted links (feed://, pcast://, missing scheme) into a fetchable https URL.
+    static func normalize(_ raw: String) -> String? {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        for prefix in ["feed://", "pcast://", "itpc://", "podcast://"] where s.lowercased().hasPrefix(prefix) {
+            s = "https://" + s.dropFirst(prefix.count)
+        }
+        if !s.lowercased().hasPrefix("http://") && !s.lowercased().hasPrefix("https://") {
+            s = "https://" + s
+        }
+        guard let url = URL(string: s), let host = url.host, host.contains(".") else { return nil }
+        return url.absoluteString
+    }
+
+    static func fetch(_ urlString: String, etag: String? = nil, lastModified: String? = nil) async throws -> Outcome {
+        guard let url = URL(string: urlString) else { throw FeedError.badURL }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        if let lastModified { request.setValue(lastModified, forHTTPHeaderField: "If-Modified-Since") }
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let http = response as? HTTPURLResponse
+        if let http {
+            if http.statusCode == 304 { return .notModified }
+            guard (200..<300).contains(http.statusCode) else { throw FeedError.http(http.statusCode) }
+        }
+        let parsed = try FeedParser().parse(data)
+        return .feed(parsed,
+                     etag: http?.value(forHTTPHeaderField: "ETag"),
+                     lastModified: http?.value(forHTTPHeaderField: "Last-Modified"))
+    }
+}
+
+/// Database side of feeds: subscribing, previews from the store, refreshing.
+@MainActor
+enum FeedService {
+    private static let lastRefreshKey = "auxLastRefreshAll"
+
+    static func existing(_ url: String, in context: ModelContext) -> Podcast? {
+        var descriptor = FetchDescriptor<Podcast>(predicate: #Predicate { $0.feedURL == url })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    @discardableResult
+    static func subscribe(_ raw: String, context: ModelContext) async throws -> Podcast {
+        guard let url = FeedFetcher.normalize(raw) else { throw FeedError.badURL }
+        if let podcast = existing(url, in: context) {
+            follow(podcast)
+            if podcast.episodes.isEmpty { try await refresh(podcast, context: context, force: true) }
+            return podcast
+        }
+        guard case let .feed(parsed, etag, lastModified) = try await FeedFetcher.fetch(url) else {
+            throw FeedError.notAFeed
+        }
+        let podcast = existing(url, in: context) ?? insertPodcast(url, context: context)
+        follow(podcast)
+        podcast.etag = etag
+        podcast.lastModified = lastModified
+        podcast.lastRefreshed = .now
+        apply(parsed, to: podcast, context: context)
+        try? context.save()
+        return podcast
+    }
+
+    /// Loads a store show without following it, so its page can be browsed.
+    static func preview(_ show: StoreShow, context: ModelContext) async throws -> Podcast {
+        guard let raw = show.feedURL else { throw FeedError.noFeedURL }
+        guard let url = FeedFetcher.normalize(raw) else { throw FeedError.badURL }
+        if let podcast = existing(url, in: context), !podcast.episodes.isEmpty { return podcast }
+        guard case let .feed(parsed, etag, lastModified) = try await FeedFetcher.fetch(url) else {
+            throw FeedError.notAFeed
+        }
+        let podcast = existing(url, in: context) ?? insertPodcast(url, context: context)
+        podcast.storeID = show.id
+        podcast.etag = etag
+        podcast.lastModified = lastModified
+        podcast.lastRefreshed = .now
+        apply(parsed, to: podcast, context: context)
+        if podcast.category.isEmpty { podcast.category = show.genre ?? "" }
+        if podcast.artworkURL == nil { podcast.artworkURL = show.artworkURL }
+        try? context.save()
+        return podcast
+    }
+
+    static func follow(_ podcast: Podcast) {
+        guard !podcast.isSubscribed else { return }
+        podcast.isSubscribed = true
+        podcast.subscribedAt = .now
+    }
+
+    static func unfollow(_ podcast: Podcast) {
+        podcast.isSubscribed = false
+        for episode in podcast.episodes where episode.isNew { episode.isNew = false }
+    }
+
+    static func refresh(_ podcast: Podcast, context: ModelContext, force: Bool = false) async throws {
+        let outcome = try await FeedFetcher.fetch(podcast.feedURL,
+                                                  etag: force ? nil : podcast.etag,
+                                                  lastModified: force ? nil : podcast.lastModified)
+        podcast.lastRefreshed = .now
+        if case let .feed(parsed, etag, lastModified) = outcome {
+            podcast.etag = etag
+            podcast.lastModified = lastModified
+            apply(parsed, to: podcast, context: context)
+        }
+        try? context.save()
+    }
+
+    static var lastRefreshAll: Date? {
+        UserDefaults.standard.object(forKey: lastRefreshKey) as? Date
+    }
+
+    /// Refreshes every followed show at once. Unchanged feeds come back as 304s.
+    static func refreshAll(context: ModelContext) async {
+        let shows = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { $0.isSubscribed }))) ?? []
+        guard !shows.isEmpty else { return }
+        let inputs = shows.map { ($0.feedURL, $0.etag, $0.lastModified) }
+
+        let results = await withTaskGroup(of: (String, FeedFetcher.Outcome?).self) { group in
+            for (url, etag, lastModified) in inputs {
+                group.addTask { (url, try? await FeedFetcher.fetch(url, etag: etag, lastModified: lastModified)) }
+            }
+            var collected: [(String, FeedFetcher.Outcome?)] = []
+            for await result in group { collected.append(result) }
+            return collected
+        }
+
+        for (url, outcome) in results {
+            guard let outcome, let podcast = shows.first(where: { $0.feedURL == url }) else { continue }
+            podcast.lastRefreshed = .now
+            if case let .feed(parsed, etag, lastModified) = outcome {
+                podcast.etag = etag
+                podcast.lastModified = lastModified
+                apply(parsed, to: podcast, context: context)
+            }
+        }
+        try? context.save()
+        UserDefaults.standard.set(Date(), forKey: lastRefreshKey)
+    }
+
+    /// Refreshes on app open, at most every 15 minutes.
+    static func refreshIfStale(context: ModelContext) async {
+        if let last = lastRefreshAll, Date().timeIntervalSince(last) < 15 * 60 { return }
+        await refreshAll(context: context)
+    }
+
+    /// Store previews nobody followed or listened to get removed on launch.
+    static func cleanUpPreviews(context: ModelContext, keeping: String?) {
+        let previews = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { !$0.isSubscribed }))) ?? []
+        for podcast in previews where podcast.feedURL != keeping {
+            let used = podcast.episodes.contains { $0.lastPlayedAt != nil || $0.localFileName != nil || $0.queueOrder != nil }
+            if !used { context.delete(podcast) }
+        }
+        try? context.save()
+    }
+
+    // MARK: Merge
+
+    private static func insertPodcast(_ url: String, context: ModelContext) -> Podcast {
+        let podcast = Podcast(feedURL: url)
+        context.insert(podcast)
+        return podcast
+    }
+
+    static func apply(_ parsed: ParsedFeed, to podcast: Podcast, context: ModelContext) {
+        if !parsed.title.isEmpty, podcast.title != parsed.title { podcast.title = parsed.title }
+        if !parsed.author.isEmpty, podcast.author != parsed.author { podcast.author = parsed.author }
+        if !parsed.summary.isEmpty, podcast.summary != parsed.summary { podcast.summary = parsed.summary }
+        if let art = parsed.artworkURL, podcast.artworkURL != art { podcast.artworkURL = art }
+        if !parsed.category.isEmpty, podcast.category != parsed.category { podcast.category = parsed.category }
+        if podcast.link != parsed.link { podcast.link = parsed.link }
+
+        let previousLatest = podcast.latestEpisodeDate
+        let markNew = podcast.isSubscribed && previousLatest != nil
+
+        var existing: [String: Episode] = [:]
+        for episode in podcast.episodes { existing[episode.key] = episode }
+
+        var seen = Set<String>()
+        for item in parsed.items {
+            let key = podcast.feedURL + "#" + item.guid
+            guard seen.insert(key).inserted else { continue }
+
+            let episode: Episode
+            if let found = existing[key] {
+                episode = found
+            } else {
+                episode = Episode(key: key)
+                episode.feedURL = podcast.feedURL
+                episode.guid = item.guid
+                context.insert(episode)
+                episode.podcast = podcast
+                if markNew, let previousLatest, let date = item.pubDate, date > previousLatest {
+                    episode.isNew = true
+                }
+            }
+
+            if episode.title != item.title { episode.title = item.title }
+            if episode.summary != item.summary { episode.summary = item.summary }
+            if let date = item.pubDate, episode.pubDate != date { episode.pubDate = date }
+            if let duration = item.duration, episode.duration == 0 { episode.duration = duration }
+            if episode.audioURL != item.audioURL { episode.audioURL = item.audioURL }
+            if episode.artworkURL != item.artworkURL { episode.artworkURL = item.artworkURL }
+            if episode.chaptersURL != item.chaptersURL { episode.chaptersURL = item.chaptersURL }
+            if episode.transcriptURL != item.transcriptURL {
+                episode.transcriptURL = item.transcriptURL
+                episode.transcriptType = item.transcriptType
+            }
+            if episode.link != item.link { episode.link = item.link }
+        }
+
+        let dates = parsed.items.compactMap(\.pubDate).sorted(by: >)
+        if podcast.episodeCount != seen.count { podcast.episodeCount = seen.count }
+        if let latest = dates.first { podcast.latestEpisodeDate = latest }
+        let cadence = cadence(for: dates)
+        if podcast.cadence != cadence { podcast.cadence = cadence }
+    }
+
+    static func cadence(for dates: [Date]) -> String {
+        guard dates.count >= 3 else { return "" }
+        let recent = Array(dates.prefix(11))
+        var gaps: [Double] = []
+        for i in 0..<(recent.count - 1) {
+            gaps.append(recent[i].timeIntervalSince(recent[i + 1]) / 86_400)
+        }
+        let median = gaps.sorted()[gaps.count / 2]
+        switch median {
+        case ..<1.5: return "Daily"
+        case ..<4.5: return "Several times a week"
+        case ..<10: return "Weekly"
+        case ..<20: return "Every two weeks"
+        case ..<45: return "Monthly"
+        default: return "Occasional"
+        }
+    }
+}

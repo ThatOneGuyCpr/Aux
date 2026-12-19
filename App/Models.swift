@@ -1,0 +1,91 @@
+import Foundation
+import SwiftData
+
+@Model
+final class Podcast {
+    @Attribute(.unique) var feedURL: String
+    var title: String = ""
+    var author: String = ""
+    var summary: String = ""
+    var artworkURL: String?
+    var category: String = ""
+    var link: String?
+    var storeID: Int?
+    var isSubscribed: Bool = false
+    var subscribedAt: Date?
+    var lastRefreshed: Date?
+    var latestEpisodeDate: Date?
+    var cadence: String = ""
+    var episodeCount: Int = 0
+    var etag: String?
+    var lastModified: String?
+
+    @Relationship(deleteRule: .cascade, inverse: \Episode.podcast)
+    var episodes: [Episode] = []
+
+    init(feedURL: String) {
+        self.feedURL = feedURL
+    }
+
+    var newCount: Int {
+        episodes.reduce(0) { $0 + ($1.isNew && !$1.isPlayed ? 1 : 0) }
+    }
+
+    /// "Weekly · 214 episodes"
+    var cadenceLine: String {
+        let count = "\(episodeCount) episode\(episodeCount == 1 ? "" : "s")"
+        return cadence.isEmpty ? count : "\(cadence) · \(count)"
+    }
+}
+
+@Model
+final class Episode {
+    @Attribute(.unique) var key: String
+    var feedURL: String = ""
+    var guid: String = ""
+    var title: String = ""
+    var summary: String = ""
+    var pubDate: Date = Date.distantPast
+    var duration: Double = 0
+    var audioURL: String = ""
+    var artworkURL: String?
+    var chaptersURL: String?
+    var transcriptURL: String?
+    var transcriptType: String?
+    var link: String?
+
+    var position: Double = 0
+    var isPlayed: Bool = false
+    var isNew: Bool = false
+    var lastPlayedAt: Date?
+    var queueOrder: Int?
+    var localFileName: String?
+
+    var podcast: Podcast?
+
+    init(key: String) {
+        self.key = key
+    }
+}
+
+extension Episode {
+    var artwork: String? { artworkURL ?? podcast?.artworkURL }
+    var showTitle: String { podcast?.title ?? "" }
+    var localURL: URL? { localFileName.map { DownloadPaths.directory.appendingPathComponent($0) } }
+    var isDownloaded: Bool { localFileName != nil }
+    var inQueue: Bool { queueOrder != nil }
+    var hasProgress: Bool { position > 1 && !isPlayed }
+    var remaining: Double { max(duration - position, 0) }
+    var streamURL: URL? { localURL ?? URL(string: audioURL) }
+}
+
+enum DownloadPaths {
+    static var directory: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = base.appendingPathComponent("Downloads", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: dir.path) {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        return dir
+    }
+}

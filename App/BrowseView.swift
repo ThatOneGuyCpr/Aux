@@ -1,0 +1,333 @@
+import SwiftData
+import SwiftUI
+
+struct BrowseView: View {
+    @Environment(Router.self) private var router
+    @State private var top: [StoreShow] = []
+    @State private var error: String?
+    @State private var showingAdd = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                if let featured = top.first {
+                    NavigationLink(value: Route.store(featured)) {
+                        FeaturedCard(show: featured)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 18)
+                } else if let error {
+                    ContentUnavailableView {
+                        Label("Store Unavailable", systemImage: "wifi.exclamationmark")
+                    } description: {
+                        Text(error)
+                    } actions: {
+                        Button("Try Again") { Task { await load() } }
+                    }
+                } else {
+                    RoundedRectangle(cornerRadius: 18).fill(.white.opacity(0.06))
+                        .frame(height: 196)
+                        .overlay(ProgressView())
+                        .padding(.horizontal, 18)
+                }
+
+                if top.count > 1 {
+                    VStack(alignment: .leading, spacing: 12) {
+                        NavigationLink(value: Route.topShows) {
+                            SectionHeader(title: "Top Shows", showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 18)
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(alignment: .top, spacing: 12) {
+                                ForEach(top.dropFirst().prefix(20)) { show in
+                                    NavigationLink(value: Route.store(show)) {
+                                        StoreTile(show: show)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.horizontal, 18)
+                        }
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "Categories")
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                        ForEach(StoreCategory.all) { category in
+                            NavigationLink(value: Route.category(category)) {
+                                Text(category.name)
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(2)
+                                    .frame(maxWidth: .infinity, minHeight: 62, alignment: .bottomLeading)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 10)
+                                    .background(RoundedRectangle(cornerRadius: 12).fill(category.color))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.horizontal, 18)
+            }
+            .padding(.bottom, 24)
+        }
+        .navigationTitle("Browse")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Add a Show by RSS Link", systemImage: "dot.radiowaves.up.forward") { showingAdd = true }
+            }
+        }
+        .sheet(isPresented: $showingAdd) {
+            AddFeedSheet { podcast in router.open(podcast) }
+        }
+        .task { if top.isEmpty { await load() } }
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        do {
+            top = try await StoreAPI.topShows()
+            error = nil
+        } catch {
+            if top.isEmpty { self.error = error.localizedDescription }
+        }
+    }
+}
+
+private struct FeaturedCard: View {
+    let show: StoreShow
+    @State private var tint = Color(white: 0.16)
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("FEATURED · TOP SHOW").font(.caption2.weight(.heavy)).tracking(1).opacity(0.8)
+                Spacer(minLength: 0)
+                Text(show.name).font(.title2.weight(.heavy)).lineLimit(3)
+                Text([show.artist, show.genre].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.subheadline.weight(.medium)).opacity(0.85).lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            ArtworkView(url: show.artworkURL, cornerRadius: 12)
+                .frame(width: 140, height: 140)
+                .shadow(color: .black.opacity(0.4), radius: 12, y: 6)
+        }
+        .foregroundStyle(.white)
+        .padding(18)
+        .frame(height: 196)
+        .background(RoundedRectangle(cornerRadius: 18).fill(tint.gradient))
+        .task {
+            if let color = await ImageCache.shared.tint(show.artworkURL) { tint = color }
+        }
+    }
+}
+
+struct StoreTile: View {
+    let show: StoreShow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            ArtworkView(url: show.artworkURL, cornerRadius: 12)
+                .frame(width: 148, height: 148)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(show.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(show.genre ?? show.artist).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .frame(width: 148)
+    }
+}
+
+/// Full top chart or one category's chart.
+struct StoreListView: View {
+    enum Source: Hashable {
+        case top
+        case category(StoreCategory)
+    }
+
+    let title: String
+    let source: Source
+    @State private var shows: [StoreShow] = []
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            if shows.isEmpty, error == nil {
+                HStack { Spacer(); ProgressView(); Spacer() }.listRowBackground(Color.clear)
+            }
+            if let error {
+                Text(error).foregroundStyle(.secondary).listRowBackground(Color.clear)
+            }
+            ForEach(Array(shows.enumerated()), id: \.element.id) { index, show in
+                NavigationLink(value: Route.store(show)) {
+                    StoreRow(show: show, rank: index + 1)
+                }
+                .listRowBackground(Color.clear)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.black)
+        .navigationTitle(title)
+        .task { if shows.isEmpty { await load() } }
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        do {
+            switch source {
+            case .top: shows = try await StoreAPI.topShows()
+            case .category(let category): shows = try await StoreAPI.topShows(in: category)
+            }
+            error = shows.isEmpty ? "Nothing here right now." : nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+struct StoreRow: View {
+    let show: StoreShow
+    var rank: Int?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let rank {
+                Text("\(rank)").font(.headline.monospacedDigit()).foregroundStyle(.secondary).frame(minWidth: 24)
+            }
+            ArtworkView(url: show.artworkURL, cornerRadius: 8).frame(width: 60, height: 60)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(show.name).font(.body.weight(.semibold)).lineLimit(2)
+                Text(show.artist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                if let genre = show.genre {
+                    Text(genre).font(.caption).foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+// MARK: Search
+
+struct SearchView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(Router.self) private var router
+    @Query(filter: #Predicate<Podcast> { $0.isSubscribed }) private var followed: [Podcast]
+
+    @State private var query = ""
+    @State private var results: [StoreShow] = []
+    @State private var searching = false
+    @State private var error: String?
+    @State private var addingFeed = false
+    @State private var addError: String?
+
+    private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var looksLikeFeed: Bool {
+        let lower = trimmed.lowercased()
+        return !lower.contains(" ") && (lower.hasPrefix("http") || lower.hasPrefix("feed:") || lower.contains(".xml")
+                                        || lower.contains("/feed") || lower.contains("rss"))
+    }
+
+    private var localMatches: [Podcast] {
+        guard !trimmed.isEmpty else { return [] }
+        return followed.filter { $0.title.localizedCaseInsensitiveContains(trimmed) || $0.author.localizedCaseInsensitiveContains(trimmed) }
+    }
+
+    var body: some View {
+        List {
+            if looksLikeFeed {
+                Section {
+                    Button {
+                        addFeed()
+                    } label: {
+                        HStack {
+                            Label("Add Feed from This Link", systemImage: "dot.radiowaves.up.forward")
+                            if addingFeed { Spacer(); ProgressView() }
+                        }
+                    }
+                    .disabled(addingFeed)
+                    if let addError { Text(addError).font(.footnote).foregroundStyle(.red) }
+                }
+            }
+            if !localMatches.isEmpty {
+                Section("Your Shows") {
+                    ForEach(localMatches) { podcast in
+                        NavigationLink(value: Route.podcast(podcast)) {
+                            HStack(spacing: 12) {
+                                ArtworkView(url: podcast.artworkURL, cornerRadius: 8).frame(width: 52, height: 52)
+                                VStack(alignment: .leading) {
+                                    Text(podcast.title).font(.body.weight(.semibold)).lineLimit(1)
+                                    Text(podcast.author).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if !results.isEmpty {
+                Section("Shows") {
+                    ForEach(results) { show in
+                        NavigationLink(value: Route.store(show)) { StoreRow(show: show) }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .overlay {
+            if trimmed.isEmpty {
+                ContentUnavailableView("Search Podcasts", systemImage: "magnifyingglass",
+                                       description: Text("Find shows by name, or paste an RSS link to add it."))
+            } else if searching && results.isEmpty {
+                ProgressView()
+            } else if let error, results.isEmpty, localMatches.isEmpty, !looksLikeFeed {
+                ContentUnavailableView("Search Failed", systemImage: "wifi.exclamationmark", description: Text(error))
+            } else if !searching, results.isEmpty, localMatches.isEmpty, !looksLikeFeed {
+                ContentUnavailableView.search(text: trimmed)
+            }
+        }
+        .navigationTitle("Search")
+        .searchable(text: $query, prompt: "Shows and RSS links")
+        .autocorrectionDisabled()
+        .task(id: trimmed) {
+            addError = nil
+            guard !trimmed.isEmpty, !looksLikeFeed else {
+                results = []
+                searching = false
+                return
+            }
+            searching = true
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            do {
+                let found = try await StoreAPI.search(trimmed)
+                guard !Task.isCancelled else { return }
+                results = found
+                error = nil
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
+            }
+            searching = false
+        }
+    }
+
+    private func addFeed() {
+        addingFeed = true
+        addError = nil
+        Task {
+            do {
+                let podcast = try await FeedService.subscribe(trimmed, context: context)
+                query = ""
+                router.open(podcast)
+            } catch {
+                addError = error.localizedDescription
+            }
+            addingFeed = false
+        }
+    }
+}

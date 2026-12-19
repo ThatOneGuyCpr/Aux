@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0
+
+The first full build of Aux.
+
+- Shows tab opens on your subscriptions, with a Pick up where you left off card and new-episode counts
+- Show pages with a Latest button, Follow toggle, description and every episode newest first
+- New tab with New, Unplayed, Downloaded and Up next filters, grouped by Today, This Week and Earlier
+- Browse the store: a featured show, Top Shows and 19 categories, using Apple's free charts
+- Search in the tab bar; paste an RSS link there or with the + button to add any feed
+- Now Playing with artwork-tinted background, chapters, speed, sleep timer, transcripts, AirPlay and volume
+- Mini player above the tab bar on every screen
+- Resume position per episode, Up next queue, downloads for offline listening
+- OPML export and import in Settings
+- New episodes load when you open the app (at most every 15 minutes) or when you pull to refresh
+
 ## 0.1.0
 
 Background audio test. One screen that loads an RSS feed, plays an episode, and checks whether audio survives locking the phone and switching apps inside LiveContainer.
