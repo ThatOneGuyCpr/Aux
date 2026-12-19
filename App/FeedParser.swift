@@ -22,6 +22,7 @@ struct ParsedItem: Sendable {
     var transcriptURL: String?
     var transcriptType: String?
     var link: String?
+    var notesHTML: String
 }
 
 /// RSS 2.0 reader with the iTunes and Podcasting 2.0 tags Aux uses.
@@ -156,7 +157,8 @@ final class FeedParser: NSObject, XMLParserDelegate {
             chaptersURL: chapters,
             transcriptURL: bestTranscript()?.url,
             transcriptType: bestTranscript()?.type,
-            link: fields["link"]
+            link: fields["link"],
+            notesHTML: fields["content:encoded"] ?? fields["description"] ?? fields["itunes:summary"] ?? ""
         ))
     }
 
@@ -213,7 +215,21 @@ extension String {
     /// Plain text from the HTML that feeds stuff into descriptions.
     var strippingHTML: String {
         guard contains("<") || contains("&") else { return self }
-        var s = replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: [.regularExpression, .caseInsensitive])
+        return plainFromHTML(trim: true)
+    }
+
+    /// True when the text holds real tags rather than plain text with a stray "<".
+    var looksLikeHTML: Bool {
+        range(of: "<[a-zA-Z/][^>]*>", options: .regularExpression) != nil
+    }
+
+    func plainFromHTML(trim: Bool) -> String {
+        var s = self
+        if s.looksLikeHTML {
+            // In HTML, source line breaks are just spaces.
+            s = s.replacingOccurrences(of: "\\s*\\n\\s*", with: " ", options: .regularExpression)
+        }
+        s = s.replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: [.regularExpression, .caseInsensitive])
         s = s.replacingOccurrences(of: "</p>|</li>|</div>", with: "\n\n", options: [.regularExpression, .caseInsensitive])
         s = s.replacingOccurrences(of: "<li[^>]*>", with: "• ", options: [.regularExpression, .caseInsensitive])
         s = s.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
@@ -223,8 +239,9 @@ extension String {
         for (entity, char) in entities { s = s.replacingOccurrences(of: entity, with: char) }
         s = s.decodingNumericEntities
         s = s.replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
+        s = s.replacingOccurrences(of: "\\n[ \\t]+", with: "\n", options: .regularExpression)
         s = s.replacingOccurrences(of: "\\n\\s*\\n\\s*\\n+", with: "\n\n", options: .regularExpression)
-        return s.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trim ? s.trimmingCharacters(in: .whitespacesAndNewlines) : s
     }
 
     private var decodingNumericEntities: String {

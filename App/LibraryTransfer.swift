@@ -94,6 +94,12 @@ struct LibraryBackup: Codable {
         var title: String
         var subscribed: Bool
         var subscribedAt: Date?
+        // Added in 0.4. Optional so older backups still restore.
+        var customSpeed: Float?
+        var skipIntro: Int?
+        var skipOutro: Int?
+        var oldestFirst: Bool?
+        var hidePlayed: Bool?
     }
 
     struct EpisodeState: Codable {
@@ -104,6 +110,7 @@ struct LibraryBackup: Codable {
         var isNew: Bool
         var lastPlayedAt: Date?
         var queueOrder: Int?
+        var isStarred: Bool?
     }
 
     var app = "Aux"
@@ -137,33 +144,144 @@ final class LibraryTransfer {
     // MARK: Export
 
     func backupFile(context: ModelContext, rate: Float) -> URL? {
+        guard let data = backupData(context: context, rate: rate) else { return nil }
+        let day = Date().formatted(.iso8601.year().month().day())
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Aux Backup \(day).json")
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    func backupData(context: ModelContext, rate: Float) -> Data? {
         let podcasts = (try? context.fetch(FetchDescriptor<Podcast>())) ?? []
         let touched = (try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate {
-            $0.isPlayed || $0.position > 1 || $0.lastPlayedAt != nil || $0.queueOrder != nil
+            $0.isPlayed || $0.position > 1 || $0.lastPlayedAt != nil || $0.queueOrder != nil || $0.isStarred
         }))) ?? []
 
         let neededFeeds = Set(touched.map(\.feedURL))
         let shows = podcasts
             .filter { $0.isSubscribed || neededFeeds.contains($0.feedURL) }
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-            .map { LibraryBackup.Show(feedURL: $0.feedURL, title: $0.title, subscribed: $0.isSubscribed, subscribedAt: $0.subscribedAt) }
+            .map { LibraryBackup.Show(feedURL: $0.feedURL, title: $0.title, subscribed: $0.isSubscribed, subscribedAt: $0.subscribedAt,
+                                      customSpeed: $0.customSpeed, skipIntro: $0.skipIntro, skipOutro: $0.skipOutro,
+                                      oldestFirst: $0.oldestFirst, hidePlayed: $0.hidePlayed) }
         let states = touched.map {
             LibraryBackup.EpisodeState(feedURL: $0.feedURL, guid: $0.guid, position: $0.position, isPlayed: $0.isPlayed,
-                                       isNew: $0.isNew, lastPlayedAt: $0.lastPlayedAt, queueOrder: $0.queueOrder)
+                                       isNew: $0.isNew, lastPlayedAt: $0.lastPlayedAt, queueOrder: $0.queueOrder,
+                                       isStarred: $0.isStarred)
         }
         let backup = LibraryBackup(created: .now, playbackRate: rate, shows: shows, episodes: states)
 
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let day = Date().formatted(.iso8601.year().month().day())
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Aux Backup \(day).json")
+        return try? encoder.encode(backup)
+    }
+
+    // MARK: Automatic backups
+
+    private static let folderKey = "auxAutoBackupFolder"
+    private static let lastAutoKey = "auxLastAutoBackup"
+    private static let autoPrefix = "Aux Auto Backup "
+    private static let keepCount = 10
+
+    private(set) var autoBackupError: String?
+    private(set) var lastAutoBackup: Date? = UserDefaults.standard.object(forKey: LibraryTransfer.lastAutoKey) as? Date
+    private(set) var autoFolderName: String? = LibraryTransfer.resolveFolder()?.lastPathComponent
+
+    var autoBackupOn: Bool { UserDefaults.standard.data(forKey: Self.folderKey) != nil }
+
+    /// Remembers a folder the person picked in Files, so Aux can keep writing to it.
+    func chooseAutoBackupFolder(_ url: URL, context: ModelContext, rate: Float) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
-            try encoder.encode(backup).write(to: url, options: .atomic)
-            return url
+            let bookmark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+            UserDefaults.standard.set(bookmark, forKey: Self.folderKey)
+            autoFolderName = url.lastPathComponent
+            autoBackupError = nil
         } catch {
+            autoBackupError = "Aux couldn't keep access to that folder. Try another one."
+            return
+        }
+        backUpNow(context: context, rate: rate)
+    }
+
+    func turnOffAutoBackup() {
+        UserDefaults.standard.removeObject(forKey: Self.folderKey)
+        autoFolderName = nil
+        autoBackupError = nil
+    }
+
+    /// Runs when Aux opens. At most once an hour, so a busy day doesn't push out older backups.
+    func autoBackupIfDue(context: ModelContext, rate: Float) {
+        guard autoBackupOn else { return }
+        if let last = lastAutoBackup, Date().timeIntervalSince(last) < 3600 { return }
+        backUpNow(context: context, rate: rate)
+    }
+
+    func backUpNow(context: ModelContext, rate: Float) {
+        guard let folder = Self.resolveFolder() else {
+            autoBackupError = "The backup folder can't be found. Choose it again."
+            return
+        }
+        guard let data = backupData(context: context, rate: rate) else {
+            autoBackupError = "The backup couldn't be created."
+            return
+        }
+        let scoped = folder.startAccessingSecurityScopedResource()
+        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HHmm"
+        let stamp = formatter.string(from: Date())
+        let target = folder.appendingPathComponent("\(Self.autoPrefix)\(stamp).json")
+
+        var coordinationError: NSError?
+        var writeError: Error?
+        NSFileCoordinator().coordinate(writingItemAt: target, options: .forReplacing, error: &coordinationError) { url in
+            do { try data.write(to: url, options: .atomic) } catch { writeError = error }
+        }
+        if let problem = writeError ?? coordinationError {
+            autoBackupError = "Backup failed: \(problem.localizedDescription)"
+            return
+        }
+
+        // Keep the newest few automatic backups. Backups saved by hand are never touched.
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        let autos = names.filter { $0.hasPrefix(Self.autoPrefix) && $0.hasSuffix(".json") }.sorted(by: >)
+        for name in autos.dropFirst(Self.keepCount) {
+            let old = folder.appendingPathComponent(name)
+            NSFileCoordinator().coordinate(writingItemAt: old, options: .forDeleting, error: nil) { url in
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+
+        let now = Date()
+        UserDefaults.standard.set(now, forKey: Self.lastAutoKey)
+        lastAutoBackup = now
+        autoFolderName = folder.lastPathComponent
+        autoBackupError = nil
+    }
+
+    private static func resolveFolder() -> URL? {
+        guard let bookmark = UserDefaults.standard.data(forKey: folderKey) else { return nil }
+        var stale = false
+        guard let url = try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else {
             return nil
         }
+        if stale {
+            let scoped = url.startAccessingSecurityScopedResource()
+            if let fresh = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
+                UserDefaults.standard.set(fresh, forKey: folderKey)
+            }
+            if scoped { url.stopAccessingSecurityScopedResource() }
+        }
+        return url
     }
 
     // MARK: Import
@@ -235,15 +353,23 @@ final class LibraryTransfer {
                 episode.isNew = state.isNew
             }
             if episode.queueOrder == nil, let order = state.queueOrder { episode.queueOrder = order }
+            if state.isStarred == true, !episode.isStarred {
+                episode.isStarred = true
+                episode.starredAt = .now
+            }
             restored += 1
         }
         for show in backup.shows {
-            if let date = show.subscribedAt, let podcast = FeedService.existing(show.feedURL, in: context) {
-                podcast.subscribedAt = date
-            }
+            guard let podcast = FeedService.existing(show.feedURL, in: context) else { continue }
+            if let date = show.subscribedAt { podcast.subscribedAt = date }
+            if let speed = show.customSpeed { podcast.customSpeed = speed }
+            if let intro = show.skipIntro { podcast.skipIntro = intro }
+            if let outro = show.skipOutro { podcast.skipOutro = outro }
+            if let oldest = show.oldestFirst { podcast.oldestFirst = oldest }
+            if let hide = show.hidePlayed { podcast.hidePlayed = hide }
         }
         try? context.save()
-        if backup.playbackRate > 0 { engine.setRate(backup.playbackRate) }
+        if backup.playbackRate > 0 { engine.setGlobalRate(backup.playbackRate) }
         engine.restoreIfIdle()
 
         failures = first.failed + second.failed

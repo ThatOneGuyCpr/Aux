@@ -20,6 +20,13 @@ final class Podcast {
     var etag: String?
     var lastModified: String?
 
+    // Per-show settings
+    var customSpeed: Float?
+    var skipIntro: Int = 0
+    var skipOutro: Int = 0
+    var oldestFirst: Bool = false
+    var hidePlayed: Bool = false
+
     @Relationship(deleteRule: .cascade, inverse: \Episode.podcast)
     var episodes: [Episode] = []
 
@@ -60,6 +67,9 @@ final class Episode {
     var lastPlayedAt: Date?
     var queueOrder: Int?
     var localFileName: String?
+    var isStarred: Bool = false
+    var starredAt: Date?
+    var notesHTML: String = ""
 
     var podcast: Podcast?
 

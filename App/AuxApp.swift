@@ -48,6 +48,7 @@ enum AppTab: Hashable {
 
 enum Route: Hashable {
     case podcast(Podcast)
+    case episode(Episode)
     case store(StoreShow)
     case category(StoreCategory)
     case topShows
@@ -68,11 +69,23 @@ final class Router {
         tab = .shows
         showsPath = [.podcast(podcast)]
     }
+
+    /// Pushes onto whichever tab is showing.
+    func push(_ route: Route) {
+        nowPlayingPresented = false
+        switch tab {
+        case .shows: showsPath.append(route)
+        case .new: newPath.append(route)
+        case .browse: browsePath.append(route)
+        case .search: searchPath.append(route)
+        }
+    }
 }
 
 struct RootView: View {
     @Environment(PlayerEngine.self) private var engine
     @Environment(Router.self) private var router
+    @Environment(LibraryTransfer.self) private var transfer
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Namespace private var playerNamespace
@@ -106,11 +119,15 @@ struct RootView: View {
         .task {
             FeedService.cleanUpPreviews(context: context, keeping: engine.current?.feedURL)
             await FeedService.refreshIfStale(context: context)
+            transfer.autoBackupIfDue(context: context, rate: engine.globalRate)
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
-                Task { await FeedService.refreshIfStale(context: context) }
+                Task {
+                    await FeedService.refreshIfStale(context: context)
+                    transfer.autoBackupIfDue(context: context, rate: engine.globalRate)
+                }
             case .background:
                 engine.appDidEnterBackground()
             default:
@@ -125,6 +142,7 @@ extension View {
         navigationDestination(for: Route.self) { route in
             switch route {
             case .podcast(let podcast): ShowView(podcast: podcast)
+            case .episode(let episode): EpisodeView(episode: episode)
             case .store(let show): StoreShowView(show: show)
             case .category(let category): StoreListView(title: category.name, source: .category(category))
             case .topShows: StoreListView(title: "Top Shows", source: .top)
@@ -139,6 +157,7 @@ struct MiniPlayer: View {
     @Environment(PlayerEngine.self) private var engine
     @Environment(Router.self) private var router
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    @AppStorage(PlayerEngine.skipForwardKey) private var skipForward = 30
 
     var body: some View {
         HStack(spacing: 10) {
@@ -168,14 +187,14 @@ struct MiniPlayer: View {
             .accessibilityLabel(engine.isPlaying ? "Pause" : "Play")
             if placement != .inline {
                 Button {
-                    engine.skip(by: 30)
+                    engine.skipForward()
                 } label: {
-                    Image(systemName: "goforward.30")
+                    Image(systemName: "goforward.\(skipForward)")
                         .font(.title3)
                         .frame(width: 36, height: 36)
                 }
                 .disabled(engine.current == nil)
-                .accessibilityLabel("Forward 30 seconds")
+                .accessibilityLabel("Forward \(skipForward) seconds")
             }
         }
         .buttonStyle(.plain)

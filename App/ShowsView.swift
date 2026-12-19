@@ -255,14 +255,60 @@ struct SettingsView: View {
 
     @State private var backupURL: URL?
     @State private var opmlURL: URL?
-    @State private var importing = false
+    @State private var pickerMode: PickerMode?
     @State private var refreshing = false
     @State private var confirmRemoveDownloads = false
     @State private var storage: Int64 = 0
+    @AppStorage(PlayerEngine.skipBackKey) private var skipBack = 15
+    @AppStorage(PlayerEngine.skipForwardKey) private var skipForward = 30
+    @AppStorage(PlayerEngine.smartResumeKey) private var smartResume = true
+
+    private enum PickerMode { case importFile, backupFolder }
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    if transfer.autoBackupOn {
+                        LabeledContent("Folder", value: transfer.autoFolderName ?? "Unknown")
+                        LabeledContent("Last backup", value: transfer.lastAutoBackup.map {
+                            $0.formatted(.relative(presentation: .named))
+                        } ?? "Not yet")
+                        Button("Back Up Now", systemImage: "arrow.clockwise") {
+                            transfer.backUpNow(context: context, rate: engine.globalRate)
+                        }
+                        Button("Change Folder", systemImage: "folder") { pickerMode = .backupFolder }
+                        Button("Turn Off Automatic Backups", role: .destructive) { transfer.turnOffAutoBackup() }
+                    } else {
+                        Button {
+                            pickerMode = .backupFolder
+                        } label: {
+                            Label("Choose a Backup Folder", systemImage: "folder.badge.plus")
+                        }
+                    }
+                    if let error = transfer.autoBackupError {
+                        Text(error).font(.footnote).foregroundStyle(.red)
+                    }
+                } header: {
+                    Text("Automatic Backups")
+                } footer: {
+                    Text("Pick a folder in Files, ideally in iCloud Drive. Aux saves a backup there when you open it, at most once an hour, and keeps the latest 10. If LiveContainer is ever deleted, restore from the newest one.")
+                }
+
+                Section {
+                    Picker("Skip Back", selection: $skipBack) {
+                        ForEach(PlayerEngine.skipChoices, id: \.self) { Text("\($0) seconds").tag($0) }
+                    }
+                    Picker("Skip Forward", selection: $skipForward) {
+                        ForEach(PlayerEngine.skipChoices, id: \.self) { Text("\($0) seconds").tag($0) }
+                    }
+                    Toggle("Smart Resume", isOn: $smartResume)
+                } header: {
+                    Text("Playback")
+                } footer: {
+                    Text("Smart Resume rewinds a little when you come back after a pause: 3 seconds after a few minutes, up to 20 after an hour or more. Set speed, intro and outro skips per show from a show's ••• menu.")
+                }
+
                 Section {
                     if let backupURL {
                         ShareLink(item: backupURL) {
@@ -270,16 +316,16 @@ struct SettingsView: View {
                         }
                     }
                     Button {
-                        importing = true
+                        pickerMode = .importFile
                     } label: {
                         Label("Restore or Import", systemImage: "square.and.arrow.down")
                     }
                     .disabled(transfer.busy)
                     TransferStatus()
                 } header: {
-                    Text("Backup")
+                    Text("Backup by Hand")
                 } footer: {
-                    Text("A backup holds your shows, listening progress, played episodes, Up next and speed, but not downloads. Save it to Files now and then: your library lives only on this phone, inside LiveContainer.\n\nRestore or Import takes an Aux backup or an OPML file from Pocket Casts, Overcast, Apple Podcasts or any other app.")
+                    Text("A backup holds your shows and their settings, listening progress, played and starred episodes, Up next and speed. Downloads aren't included.\n\nRestore or Import takes an Aux backup or an OPML file from Pocket Casts, Overcast, Apple Podcasts or any other app.")
                 }
 
                 Section {
@@ -334,10 +380,19 @@ struct SettingsView: View {
             }
             .task { makeFiles() }
             .onChange(of: transfer.busy) { _, busy in if !busy { makeFiles() } }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.data, .xml, .json]) { result in
+            .fileImporter(isPresented: Binding(get: { pickerMode != nil }, set: { if !$0 { pickerMode = nil } }),
+                          allowedContentTypes: pickerMode == .backupFolder ? [.folder] : [.data, .xml, .json]) { result in
+                let mode = pickerMode
+                pickerMode = nil
                 guard case .success(let url) = result else { return }
-                Task { await transfer.importFile(url, context: context, engine: engine) }
+                if mode == .backupFolder {
+                    transfer.chooseAutoBackupFolder(url, context: context, rate: engine.globalRate)
+                } else {
+                    Task { await transfer.importFile(url, context: context, engine: engine) }
+                }
             }
+            .onChange(of: skipBack) { engine.applySkipSettings() }
+            .onChange(of: skipForward) { engine.applySkipSettings() }
             .confirmationDialog("Remove all downloaded episodes?", isPresented: $confirmRemoveDownloads, titleVisibility: .visible) {
                 Button("Remove All Downloads", role: .destructive) {
                     downloads.removeAll()
@@ -348,7 +403,7 @@ struct SettingsView: View {
     }
 
     private func makeFiles() {
-        backupURL = transfer.backupFile(context: context, rate: engine.rate)
+        backupURL = transfer.backupFile(context: context, rate: engine.globalRate)
         opmlURL = OPML.exportFile(shows.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending })
         storage = downloads.bytesOnDisk
     }

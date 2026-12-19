@@ -119,6 +119,9 @@ struct EpisodeActions: View {
             }
         }
         Divider()
+        Button(episode.isStarred ? "Unstar" : "Star", systemImage: episode.isStarred ? "star.slash" : "star") {
+            engine.toggleStar(episode)
+        }
         if episode.isPlayed {
             Button("Mark as Unplayed", systemImage: "circle") { engine.markUnplayed(episode) }
         } else {
@@ -141,6 +144,7 @@ struct EpisodeActions: View {
 
 struct EpisodeRow: View {
     @Environment(PlayerEngine.self) private var engine
+    @Environment(Router.self) private var router
     let episode: Episode
     /// List style shows artwork and the show name, for lists that mix shows.
     var showsPodcast = false
@@ -152,29 +156,13 @@ struct EpisodeRow: View {
                     .frame(width: 56, height: 56)
             }
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    if showsPodcast {
-                        Text(episode.showTitle).lineLimit(1)
-                    } else {
-                        Text(episodeDateLabel(episode.pubDate).uppercased()).tracking(0.6)
-                    }
-                    if episode.isNew && !episode.isPlayed {
-                        Circle().fill(Color.auxRed).frame(width: 6, height: 6).accessibilityLabel("New")
-                    }
+                Button {
+                    router.push(.episode(episode))
+                } label: {
+                    details
                 }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-
-                Text(episode.title)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(episode.isPlayed ? .secondary : .primary)
-                    .lineLimit(2)
-                if !episode.summary.isEmpty {
-                    Text(episode.summary)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the episode page")
                 HStack(spacing: 10) {
                     PlayPill(episode: episode)
                     if episode.inQueue {
@@ -190,6 +178,39 @@ struct EpisodeRow: View {
         .padding(.vertical, 12)
         .contentShape(Rectangle())
         .contextMenu { EpisodeActions(episode: episode, showGoToShow: showsPodcast) }
+    }
+
+    private var details: some View {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    if showsPodcast {
+                        Text(episode.showTitle).lineLimit(1)
+                    } else {
+                        Text(episodeDateLabel(episode.pubDate).uppercased()).tracking(0.6)
+                    }
+                    if episode.isNew && !episode.isPlayed {
+                        Circle().fill(Color.auxRed).frame(width: 6, height: 6).accessibilityLabel("New")
+                    }
+                    if episode.isStarred {
+                        Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow).accessibilityLabel("Starred")
+                    }
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+                Text(episode.title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(episode.isPlayed ? .secondary : .primary)
+                    .lineLimit(2)
+                if !episode.summary.isEmpty {
+                    Text(episode.summary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
     }
 }
 

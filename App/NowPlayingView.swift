@@ -11,6 +11,8 @@ struct NowPlayingView: View {
     @State private var showingTranscript = false
     @State private var showingQueue = false
     @State private var showingChapters = false
+    @AppStorage(PlayerEngine.skipBackKey) private var skipBack = 15
+    @AppStorage(PlayerEngine.skipForwardKey) private var skipForward = 30
 
     var body: some View {
         ZStack {
@@ -93,11 +95,11 @@ struct NowPlayingView: View {
 
     private var controls: some View {
         HStack {
-            Button { engine.skip(by: -15) } label: {
-                Image(systemName: "gobackward.15").font(.system(size: 34, weight: .medium))
+            Button { engine.skipBack() } label: {
+                Image(systemName: "gobackward.\(skipBack)").font(.system(size: 34, weight: .medium))
                     .frame(width: 72, height: 72)
             }
-            .accessibilityLabel("Back 15 seconds")
+            .accessibilityLabel("Back \(skipBack) seconds")
             Spacer()
             Button { engine.togglePlayPause() } label: {
                 Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
@@ -107,11 +109,11 @@ struct NowPlayingView: View {
             }
             .accessibilityLabel(engine.isPlaying ? "Pause" : "Play")
             Spacer()
-            Button { engine.skip(by: 30) } label: {
-                Image(systemName: "goforward.30").font(.system(size: 34, weight: .medium))
+            Button { engine.skipForward() } label: {
+                Image(systemName: "goforward.\(skipForward)").font(.system(size: 34, weight: .medium))
                     .frame(width: 72, height: 72)
             }
-            .accessibilityLabel("Forward 30 seconds")
+            .accessibilityLabel("Forward \(skipForward) seconds")
         }
         .buttonStyle(.plain)
         .symbolEffect(.bounce, value: engine.isPlaying)
@@ -121,6 +123,9 @@ struct NowPlayingView: View {
     private func bottomBar(_ episode: Episode) -> some View {
         HStack {
             Menu {
+                if engine.usesShowSpeed {
+                    Text("Saved for this show only")
+                }
                 Picker("Speed", selection: Binding(get: { engine.rate }, set: { engine.setRate($0) })) {
                     ForEach(PlayerEngine.speeds, id: \.self) { speed in
                         Text(formatSpeed(speed)).tag(speed)
@@ -253,8 +258,8 @@ private struct Scrubber: View {
         .accessibilityValue("\(formatClock(value)) of \(formatClock(duration))")
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: engine.skip(by: 30)
-            case .decrement: engine.skip(by: -15)
+            case .increment: engine.skipForward()
+            case .decrement: engine.skipBack()
             @unknown default: break
             }
         }

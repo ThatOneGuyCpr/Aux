@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0
+
+Settings and safety.
+
+- Automatic backups (#43): pick a folder in Files once. Aux saves a backup there when you open it, at most once an hour, and keeps the latest 10. Settings > Automatic Backups
+- Episode pages (#44): tap any episode for its full show notes. Links work, and timestamps like 12:34 jump straight to that spot
+- Per-show settings (#3, #4): from a show's ••• menu, give it its own speed and skip its intro and outro
+- Custom skip lengths (#5): choose back and forward jumps from 5 to 90 seconds; the lock screen follows
+- Smart resume (#8): rewinds 3 to 20 seconds when you come back after a pause, depending on how long you were gone
+- Show sorting (#24): oldest first and hide played, from the episode list header or show settings
+- Starred episodes (#14): star from any episode's menu or page; they collect under New > Starred
+- Listening history (#20): New > History lists everything you've played, grouped by when
+- Backups now include starred episodes and per-show settings. Older backups still restore
+- Show notes for existing episodes fill in on first launch
+
 ## 0.3.0
 
 - Import podcasts from an OPML file from Pocket Casts, Overcast, Apple Podcasts or any other app: Shows > + > Import OPML File, or Settings > Restore or Import

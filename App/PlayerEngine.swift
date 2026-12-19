@@ -34,8 +34,32 @@ final class PlayerEngine {
     @ObservationIgnored private var sessionConfigured = false
     @ObservationIgnored private var ticks = 0
     @ObservationIgnored private var loadToken = UUID()
+    @ObservationIgnored private var pausedAt: Date?
+    @ObservationIgnored private var outroHandled = false
 
     private static let rateKey = "auxPlaybackRate"
+    static let skipBackKey = "auxSkipBack"
+    static let skipForwardKey = "auxSkipForward"
+    static let smartResumeKey = "auxSmartResume"
+    static let skipChoices = [5, 10, 15, 30, 45, 60, 75, 90]
+
+    /// Skip lengths from Settings. SF Symbols has matching icons for every choice.
+    var skipBackSeconds: Int { Self.setting(Self.skipBackKey, default: 15) }
+    var skipForwardSeconds: Int { Self.setting(Self.skipForwardKey, default: 30) }
+
+    private static func setting(_ key: String, default value: Int) -> Int {
+        let stored = UserDefaults.standard.integer(forKey: key)
+        return skipChoices.contains(stored) ? stored : value
+    }
+
+    /// The app-wide speed, used for shows without their own.
+    var globalRate: Float {
+        let saved = UserDefaults.standard.float(forKey: Self.rateKey)
+        return saved > 0 ? saved : 1.0
+    }
+
+    /// True when the playing show has its own speed.
+    var usesShowSpeed: Bool { current?.podcast?.customSpeed != nil }
 
     init(context: ModelContext) {
         self.context = context
@@ -89,18 +113,47 @@ final class PlayerEngine {
         if current.isPlayed {
             current.isPlayed = false
             seek(to: 0)
+        } else if let pausedAt, UserDefaults.standard.object(forKey: Self.smartResumeKey) as? Bool ?? true {
+            // Smart resume: the longer the break, the more context you get back.
+            let away = Date().timeIntervalSince(pausedAt)
+            let rewind: Double = away < 30 ? 0 : away < 300 ? 3 : away < 3600 ? 10 : 20
+            if rewind > 0 { seek(to: currentTime - rewind) }
         }
+        pausedAt = nil
         current.lastPlayedAt = .now
         player.play()
     }
 
     func pause() {
         player.pause()
+        pausedAt = .now
         savePosition()
     }
 
     func skip(by seconds: Double) {
         seek(to: currentTime + seconds)
+    }
+
+    func skipBack() { skip(by: -Double(skipBackSeconds)) }
+    func skipForward() { skip(by: Double(skipForwardSeconds)) }
+
+    /// Called when skip lengths change in Settings, so the lock screen buttons match.
+    func applySkipSettings() {
+        let center = MPRemoteCommandCenter.shared()
+        center.skipBackwardCommand.preferredIntervals = [NSNumber(value: skipBackSeconds)]
+        center.skipForwardCommand.preferredIntervals = [NSNumber(value: skipForwardSeconds)]
+    }
+
+    /// Plays from a given time, loading the episode first if needed (timestamps in show notes).
+    func play(_ episode: Episode, at seconds: Double) {
+        if !isCurrent(episode) { load(episode, autoplay: true) }
+        seek(to: seconds)
+        if !isPlaying { resume() }
+    }
+
+    func toggleStar(_ episode: Episode) {
+        episode.isStarred.toggle()
+        episode.starredAt = episode.isStarred ? .now : nil
     }
 
     func seek(to seconds: Double) {
@@ -113,12 +166,23 @@ final class PlayerEngine {
         }
     }
 
+    /// Changes the speed. A show with its own speed keeps the change; otherwise it's app-wide.
     func setRate(_ newRate: Float) {
         rate = newRate
-        UserDefaults.standard.set(newRate, forKey: Self.rateKey)
+        if let podcast = current?.podcast, podcast.customSpeed != nil {
+            podcast.customSpeed = newRate
+        } else {
+            UserDefaults.standard.set(newRate, forKey: Self.rateKey)
+        }
         player.defaultRate = newRate
         if player.rate > 0 { player.rate = newRate }
         updateNowPlaying()
+    }
+
+    /// Sets the app-wide speed without touching a show's own speed.
+    func setGlobalRate(_ newRate: Float) {
+        UserDefaults.standard.set(newRate, forKey: Self.rateKey)
+        if !usesShowSpeed { setRate(newRate) }
     }
 
     func setSleepTimer(_ timer: SleepTimer) {
@@ -153,10 +217,16 @@ final class PlayerEngine {
         current = episode
         chapters = []
         artwork = nil
+        pausedAt = nil
+        outroHandled = false
         duration = episode.duration
+        rate = episode.podcast?.customSpeed ?? globalRate
         if episode.isPlayed || (episode.duration > 0 && episode.position > episode.duration - 15) {
             episode.isPlayed = false
             episode.position = 0
+        }
+        if let intro = episode.podcast?.skipIntro, intro > 0, episode.position < Double(intro) {
+            episode.position = Double(intro)
         }
         currentTime = episode.position
         if autoplay {
@@ -363,6 +433,13 @@ final class PlayerEngine {
             sleepTimer = .off
             pause()
         }
+        // Skip outro: treat the episode as finished once the outro starts.
+        if !outroHandled, isPlaying, let outro = current?.podcast?.skipOutro, outro > 0,
+           duration > Double(outro) + 60, currentTime >= duration - Double(outro) {
+            outroHandled = true
+            player.pause()
+            finishedCurrent()
+        }
     }
 
     // MARK: Lock screen and Control Center
@@ -382,16 +459,15 @@ final class PlayerEngine {
             MainActor.assumeIsolated { self?.togglePlayPause() }
             return .success
         }
-        center.skipBackwardCommand.preferredIntervals = [15]
         center.skipBackwardCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated { self?.skip(by: -15) }
+            MainActor.assumeIsolated { self?.skipBack() }
             return .success
         }
-        center.skipForwardCommand.preferredIntervals = [30]
         center.skipForwardCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated { self?.skip(by: 30) }
+            MainActor.assumeIsolated { self?.skipForward() }
             return .success
         }
+        applySkipSettings()
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             let position = event.positionTime

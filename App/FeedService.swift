@@ -153,6 +153,19 @@ enum FeedService {
 
     /// Refreshes on app open, at most every 15 minutes.
     static func refreshIfStale(context: ModelContext) async {
+        // 0.4 started saving full show notes. Feeds that haven't changed would answer
+        // "not modified" and never fill them in, so refetch everything once.
+        let notesKey = "auxNotesBackfilled"
+        if !UserDefaults.standard.bool(forKey: notesKey) {
+            let all = (try? context.fetch(FetchDescriptor<Podcast>())) ?? []
+            for podcast in all {
+                podcast.etag = nil
+                podcast.lastModified = nil
+            }
+            await refreshAll(context: context)
+            UserDefaults.standard.set(true, forKey: notesKey)
+            return
+        }
         if let last = lastRefreshAll, Date().timeIntervalSince(last) < 15 * 60 { return }
         await refreshAll(context: context)
     }
@@ -283,6 +296,7 @@ enum FeedService {
                 episode.transcriptType = item.transcriptType
             }
             if episode.link != item.link { episode.link = item.link }
+            if episode.notesHTML != item.notesHTML { episode.notesHTML = item.notesHTML }
         }
 
         let dates = parsed.items.compactMap(\.pubDate).sorted(by: >)

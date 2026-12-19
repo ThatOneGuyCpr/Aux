@@ -6,6 +6,8 @@ enum NewFilter: String, CaseIterable, Identifiable {
     case unplayed = "Unplayed"
     case downloaded = "Downloaded"
     case upNext = "Up next"
+    case starred = "Starred"
+    case history = "History"
 
     var id: Self { self }
 }
@@ -20,6 +22,8 @@ struct NewView: View {
             case .new: EpisodeFeed(filter: .new, chips: chips)
             case .unplayed: EpisodeFeed(filter: .unplayed, chips: chips)
             case .downloaded: EpisodeFeed(filter: .downloaded, chips: chips)
+            case .starred: EpisodeFeed(filter: .starred, chips: chips)
+            case .history: EpisodeFeed(filter: .history, chips: chips)
             case .upNext: UpNextList(chips: chips)
             }
         }
@@ -66,22 +70,35 @@ private struct EpisodeFeed<Chips: View>: View {
         case .unplayed:
             let cutoff = Calendar.current.date(byAdding: .day, value: -45, to: .now) ?? .distantPast
             _episodes = Query(filter: #Predicate<Episode> { !$0.isPlayed && $0.pubDate > cutoff }, sort: \Episode.pubDate, order: .reverse)
+        case .starred:
+            _episodes = Query(filter: #Predicate<Episode> { $0.isStarred }, sort: \Episode.pubDate, order: .reverse)
+        case .history:
+            var descriptor = FetchDescriptor<Episode>(predicate: #Predicate { $0.lastPlayedAt != nil },
+                                                      sortBy: [SortDescriptor(\.lastPlayedAt, order: .reverse)])
+            descriptor.fetchLimit = 300
+            _episodes = Query(descriptor)
         default:
             _episodes = Query(filter: #Predicate<Episode> { $0.localFileName != nil }, sort: \Episode.pubDate, order: .reverse)
         }
     }
 
     private var visible: [Episode] {
-        filter == .downloaded ? episodes : episodes.filter { $0.podcast?.isSubscribed == true }
+        switch filter {
+        case .new, .unplayed: return episodes.filter { $0.podcast?.isSubscribed == true }
+        default: return episodes
+        }
     }
 
     private var groups: [(String, [Episode])] {
         let calendar = Calendar.current
         let weekAgo = calendar.date(byAdding: .day, value: -7, to: .now) ?? .now
+        if filter == .starred { return visible.isEmpty ? [] : [("Starred", visible)] }
         var today: [Episode] = [], week: [Episode] = [], earlier: [Episode] = []
         for episode in visible {
-            if calendar.isDateInToday(episode.pubDate) { today.append(episode) }
-            else if episode.pubDate > weekAgo { week.append(episode) }
+            // History groups by when you listened; everything else by release date.
+            let date = filter == .history ? (episode.lastPlayedAt ?? .distantPast) : episode.pubDate
+            if calendar.isDateInToday(date) { today.append(episode) }
+            else if date > weekAgo { week.append(episode) }
             else { earlier.append(episode) }
         }
         return [("Today", today), ("This Week", week), ("Earlier", earlier)].filter { !$0.1.isEmpty }
@@ -138,6 +155,12 @@ private struct EpisodeFeed<Chips: View>: View {
         case .unplayed:
             ContentUnavailableView("Nothing Unplayed", systemImage: "play.circle",
                                    description: Text("Unplayed episodes from the last few weeks appear here."))
+        case .starred:
+            ContentUnavailableView("No Starred Episodes", systemImage: "star",
+                                   description: Text("Long-press any episode and choose Star to keep it here."))
+        case .history:
+            ContentUnavailableView("Nothing Played Yet", systemImage: "clock.arrow.circlepath",
+                                   description: Text("Episodes you play show up here, most recent first."))
         default:
             ContentUnavailableView("No Downloads", systemImage: "arrow.down.circle",
                                    description: Text("Downloaded episodes play without a connection."))

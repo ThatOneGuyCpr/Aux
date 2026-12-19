@@ -12,6 +12,12 @@ struct ShowView: View {
     @State private var expanded = false
     @State private var confirmUnfollow = false
     @State private var refreshError: String?
+    @State private var showingSettings = false
+
+    private var visibleEpisodes: [Episode] {
+        let ordered = podcast.oldestFirst ? Array(episodes.reversed()) : episodes
+        return podcast.hidePlayed ? ordered.filter { !$0.isPlayed } : ordered
+    }
 
     init(podcast: Podcast) {
         self.podcast = podcast
@@ -28,13 +34,27 @@ struct ShowView: View {
                     HStack {
                         Text("Episodes").font(.title2.weight(.bold))
                         Spacer()
-                        Text("Newest first").font(.subheadline).foregroundStyle(.secondary)
+                        Menu {
+                            Picker("Order", selection: Binding(get: { podcast.oldestFirst }, set: { podcast.oldestFirst = $0 })) {
+                                Text("Newest First").tag(false)
+                                Text("Oldest First").tag(true)
+                            }
+                            Toggle("Hide Played", isOn: Binding(get: { podcast.hidePlayed }, set: { podcast.hidePlayed = $0 }))
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(podcast.oldestFirst ? "Oldest first" : "Newest first")
+                                if podcast.hidePlayed { Text("· Unplayed") }
+                                Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold))
+                            }
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        }
                     }
                     .padding(.bottom, 6)
                     if let refreshError, episodes.isEmpty {
                         Text(refreshError).font(.subheadline).foregroundStyle(.secondary).padding(.vertical, 20)
                     }
-                    ForEach(episodes) { episode in
+                    ForEach(visibleEpisodes) { episode in
                         Divider().overlay(Color.white.opacity(0.06))
                         EpisodeRow(episode: episode)
                     }
@@ -53,6 +73,7 @@ struct ShowView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button("Show Settings", systemImage: "slider.horizontal.3") { showingSettings = true }
                     Button("Refresh", systemImage: "arrow.clockwise") { Task { await refresh(force: true) } }
                     Button("Mark All as Played", systemImage: "checkmark.circle") {
                         for episode in episodes where !episode.isPlayed { engine.markPlayed(episode) }
@@ -82,6 +103,7 @@ struct ShowView: View {
         .confirmationDialog("Unfollow \(podcast.title)?", isPresented: $confirmUnfollow, titleVisibility: .visible) {
             Button("Unfollow", role: .destructive) { FeedService.unfollow(podcast) }
         }
+        .sheet(isPresented: $showingSettings) { ShowSettingsView(podcast: podcast) }
     }
 
     private var header: some View {
@@ -195,5 +217,77 @@ struct StoreShowView: View {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+}
+
+/// Per-show playback and display settings.
+struct ShowSettingsView: View {
+    @Environment(PlayerEngine.self) private var engine
+    @Environment(\.dismiss) private var dismiss
+    let podcast: Podcast
+
+    private var customSpeedOn: Binding<Bool> {
+        Binding(get: { podcast.customSpeed != nil }, set: { on in
+            podcast.customSpeed = on ? engine.globalRate : nil
+            if !on, engine.current?.podcast?.feedURL == podcast.feedURL {
+                engine.setRate(engine.globalRate)
+            }
+        })
+    }
+
+    private func secondsLabel(_ value: Int) -> String {
+        if value == 0 { return "Off" }
+        if value < 60 { return "\(value) sec" }
+        let minutes = value / 60, seconds = value % 60
+        return seconds == 0 ? "\(minutes) min" : "\(minutes) min \(seconds) sec"
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle("Custom Speed", isOn: customSpeedOn)
+                    if let speed = podcast.customSpeed {
+                        Picker("Speed", selection: Binding(get: { speed }, set: { newSpeed in
+                            podcast.customSpeed = newSpeed
+                            if engine.current?.podcast?.feedURL == podcast.feedURL { engine.setRate(newSpeed) }
+                        })) {
+                            ForEach(PlayerEngine.speeds, id: \.self) { Text(formatSpeed($0)).tag($0) }
+                        }
+                    }
+                } header: {
+                    Text("Playback")
+                } footer: {
+                    Text(podcast.customSpeed == nil
+                         ? "This show plays at your usual speed (\(formatSpeed(engine.globalRate)))."
+                         : "Changing speed in the player while this show is playing updates this setting.")
+                }
+
+                Section {
+                    Stepper(value: Binding(get: { podcast.skipIntro }, set: { podcast.skipIntro = $0 }), in: 0...300, step: 5) {
+                        LabeledContent("Skip Intro", value: secondsLabel(podcast.skipIntro))
+                    }
+                    Stepper(value: Binding(get: { podcast.skipOutro }, set: { podcast.skipOutro = $0 }), in: 0...300, step: 5) {
+                        LabeledContent("Skip Outro", value: secondsLabel(podcast.skipOutro))
+                    }
+                } footer: {
+                    Text("Every episode starts after the intro, and counts as finished when the outro begins.")
+                }
+
+                Section("Episodes") {
+                    Picker("Order", selection: Binding(get: { podcast.oldestFirst }, set: { podcast.oldestFirst = $0 })) {
+                        Text("Newest First").tag(false)
+                        Text("Oldest First").tag(true)
+                    }
+                    Toggle("Hide Played", isOn: Binding(get: { podcast.hidePlayed }, set: { podcast.hidePlayed = $0 }))
+                }
+            }
+            .navigationTitle(podcast.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
