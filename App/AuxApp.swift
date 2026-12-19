@@ -12,6 +12,7 @@ struct AuxApp: App {
     @State private var engine: PlayerEngine
     @State private var downloads: DownloadManager
     @State private var router = Router()
+    @State private var transfer = LibraryTransfer()
 
     init() {
         URLCache.shared = URLCache(memoryCapacity: 32_000_000, diskCapacity: 300_000_000)
@@ -33,6 +34,7 @@ struct AuxApp: App {
                 .environment(engine)
                 .environment(downloads)
                 .environment(router)
+                .environment(transfer)
                 .tint(.auxRed)
                 .preferredColorScheme(.dark)
         }

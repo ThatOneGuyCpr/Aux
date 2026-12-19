@@ -6,12 +6,14 @@ struct ShowsView: View {
     @Environment(PlayerEngine.self) private var engine
     @Environment(Router.self) private var router
     @Environment(\.modelContext) private var context
+    @Environment(LibraryTransfer.self) private var transfer
 
     @Query(filter: #Predicate<Podcast> { $0.isSubscribed }) private var shows: [Podcast]
     @Query(filter: #Predicate<Episode> { $0.lastPlayedAt != nil && !$0.isPlayed }) private var started: [Episode]
 
     @State private var showingAdd = false
     @State private var showingSettings = false
+    @State private var importing = false
     @State private var unfollowing: Podcast?
 
     private var sortedShows: [Podcast] {
@@ -26,6 +28,19 @@ struct ShowsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if transfer.status != nil {
+                    HStack(alignment: .top) {
+                        TransferStatus()
+                        Spacer()
+                        if !transfer.busy {
+                            Button("Dismiss", systemImage: "xmark") { withAnimation { transfer.clearStatus() } }
+                                .labelStyle(.iconOnly)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(.white.opacity(0.08)))
+                }
                 if let resume {
                     ResumeCard(episode: resume)
                 }
@@ -38,6 +53,7 @@ struct ShowsView: View {
                         Button("Browse Shows") { router.tab = .browse }
                             .buttonStyle(.borderedProminent)
                         Button("Add by RSS Link") { showingAdd = true }
+                        Button("Import from Another App") { importing = true }
                     }
                     .padding(.top, 60)
                 } else {
@@ -63,7 +79,13 @@ struct ShowsView: View {
         .navigationTitle("Shows")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Add a Show", systemImage: "plus") { showingAdd = true }
+                Menu {
+                    Button("Add by RSS Link", systemImage: "dot.radiowaves.up.forward") { showingAdd = true }
+                    Button("Import OPML File", systemImage: "square.and.arrow.down") { importing = true }
+                    Button("Browse Shows", systemImage: "square.grid.2x2") { router.tab = .browse }
+                } label: {
+                    Label("Add a Show", systemImage: "plus")
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Settings", systemImage: "gearshape") { showingSettings = true }
@@ -75,6 +97,10 @@ struct ShowsView: View {
         }
         .sheet(isPresented: $showingSettings) {
             SettingsView()
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.data, .xml, .json]) { result in
+            guard case .success(let url) = result else { return }
+            Task { await transfer.importFile(url, context: context, engine: engine) }
         }
         .confirmationDialog("Unfollow \(unfollowing?.title ?? "")?", isPresented: Binding(
             get: { unfollowing != nil }, set: { if !$0 { unfollowing = nil } }
@@ -223,11 +249,13 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(DownloadManager.self) private var downloads
+    @Environment(PlayerEngine.self) private var engine
+    @Environment(LibraryTransfer.self) private var transfer
     @Query(filter: #Predicate<Podcast> { $0.isSubscribed }) private var shows: [Podcast]
 
-    @State private var exportURL: URL?
+    @State private var backupURL: URL?
+    @State private var opmlURL: URL?
     @State private var importing = false
-    @State private var importStatus: String?
     @State private var refreshing = false
     @State private var confirmRemoveDownloads = false
     @State private var storage: Int64 = 0
@@ -236,23 +264,34 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    if let exportURL, !shows.isEmpty {
-                        ShareLink(item: exportURL) {
-                            Label("Export Subscriptions", systemImage: "square.and.arrow.up")
+                    if let backupURL {
+                        ShareLink(item: backupURL) {
+                            Label("Back Up Library", systemImage: "externaldrive.badge.checkmark")
                         }
                     }
                     Button {
                         importing = true
                     } label: {
-                        Label("Import OPML File", systemImage: "square.and.arrow.down")
+                        Label("Restore or Import", systemImage: "square.and.arrow.down")
                     }
-                    if let importStatus {
-                        Text(importStatus).font(.footnote).foregroundStyle(.secondary)
+                    .disabled(transfer.busy)
+                    TransferStatus()
+                } header: {
+                    Text("Backup")
+                } footer: {
+                    Text("A backup holds your shows, listening progress, played episodes, Up next and speed, but not downloads. Save it to Files now and then: your library lives only on this phone, inside LiveContainer.\n\nRestore or Import takes an Aux backup or an OPML file from Pocket Casts, Overcast, Apple Podcasts or any other app.")
+                }
+
+                Section {
+                    if let opmlURL, !shows.isEmpty {
+                        ShareLink(item: opmlURL) {
+                            Label("Export Subscriptions (OPML)", systemImage: "square.and.arrow.up")
+                        }
                     }
                 } header: {
-                    Text("Subscriptions")
+                    Text("Other Apps")
                 } footer: {
-                    Text("Your library lives only on this phone, inside LiveContainer. Export an OPML file now and then as a backup.")
+                    Text("OPML is the standard list of podcast feeds that every podcast app can import. It doesn't carry your progress.")
                 }
 
                 Section {
@@ -293,12 +332,11 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .task {
-                exportURL = OPML.exportFile(shows.sorted { $0.title < $1.title })
-                storage = downloads.bytesOnDisk
-            }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.data, .xml]) { result in
-                if case .success(let url) = result { importOPML(url) }
+            .task { makeFiles() }
+            .onChange(of: transfer.busy) { _, busy in if !busy { makeFiles() } }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.data, .xml, .json]) { result in
+                guard case .success(let url) = result else { return }
+                Task { await transfer.importFile(url, context: context, engine: engine) }
             }
             .confirmationDialog("Remove all downloaded episodes?", isPresented: $confirmRemoveDownloads, titleVisibility: .visible) {
                 Button("Remove All Downloads", role: .destructive) {
@@ -309,31 +347,40 @@ struct SettingsView: View {
         }
     }
 
-    private func importOPML(_ url: URL) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else {
-            importStatus = "Couldn't read that file."
-            return
-        }
-        let feeds = OPML.feedURLs(in: data)
-        guard !feeds.isEmpty else {
-            importStatus = "No podcast feeds found in that file."
-            return
-        }
-        Task {
-            var added = 0, failed = 0
-            for (index, feed) in feeds.enumerated() {
-                importStatus = "Importing \(index + 1) of \(feeds.count)…"
-                do {
-                    try await FeedService.subscribe(feed, context: context)
-                    added += 1
-                } catch {
-                    failed += 1
+    private func makeFiles() {
+        backupURL = transfer.backupFile(context: context, rate: engine.rate)
+        opmlURL = OPML.exportFile(shows.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending })
+        storage = downloads.bytesOnDisk
+    }
+}
+
+/// Progress and result of an import or restore.
+struct TransferStatus: View {
+    @Environment(LibraryTransfer.self) private var transfer
+    @State private var showingFailures = false
+
+    var body: some View {
+        if let status = transfer.status {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    if transfer.busy {
+                        ProgressView()
+                    } else {
+                        Image(systemName: transfer.failures.isEmpty ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                            .foregroundStyle(transfer.failures.isEmpty ? Color.green : Color.orange)
+                    }
+                    Text(status).font(.subheadline)
+                }
+                if !transfer.busy, !transfer.failures.isEmpty {
+                    Button(showingFailures ? "Hide failed feeds" : "Show failed feeds") { showingFailures.toggle() }
+                        .font(.footnote.weight(.semibold))
+                    if showingFailures {
+                        ForEach(transfer.failures, id: \.self) { feed in
+                            Text(feed).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                        }
+                    }
                 }
             }
-            importStatus = "Imported \(added) show\(added == 1 ? "" : "s")" + (failed > 0 ? ", \(failed) failed." : ".")
-            exportURL = OPML.exportFile(shows.sorted { $0.title < $1.title })
         }
     }
 }

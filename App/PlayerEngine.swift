@@ -213,6 +213,11 @@ final class PlayerEngine {
         }
     }
 
+    /// After a restore, loads the last episode into the mini player if nothing is loaded yet.
+    func restoreIfIdle() {
+        if current == nil { restoreLastEpisode() }
+    }
+
     private func finishedCurrent() {
         guard let finished = current else { return }
         finished.isPlayed = true

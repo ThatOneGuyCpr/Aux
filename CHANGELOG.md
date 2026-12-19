@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Import podcasts from an OPML file from Pocket Casts, Overcast, Apple Podcasts or any other app: Shows > + > Import OPML File, or Settings > Restore or Import
+- Imports load six feeds at a time instead of one by one, and list any feeds that failed
+- Messy OPML files with unescaped characters in their links still import
+- Back Up Library in Settings saves shows, listening progress, played episodes, Up next and speed to a file
+- Restore or Import works out whether you picked a backup or an OPML file. A restore keeps whichever progress is newer, so it won't undo listening done since the backup
+- Export Subscriptions (OPML) moved to an Other Apps section
+
 ## 0.2.0
 
 The first full build of Aux.

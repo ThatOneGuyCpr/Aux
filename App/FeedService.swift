@@ -167,6 +167,69 @@ enum FeedService {
         try? context.save()
     }
 
+    // MARK: Bulk import
+
+    struct ImportResult {
+        var added = 0
+        var failed: [String] = []
+    }
+
+    nonisolated private static func fetchForImport(_ url: String) async -> (String, FeedFetcher.Outcome?) {
+        (url, try? await FeedFetcher.fetch(url))
+    }
+
+    /// Loads many feeds at once, six at a time, for OPML imports and restores.
+    static func importFeeds(_ raws: [String], subscribe: Bool, context: ModelContext,
+                            progress: (Int, Int) -> Void) async -> ImportResult {
+        var urls: [String] = []
+        var result = ImportResult()
+        for raw in raws {
+            guard let url = FeedFetcher.normalize(raw) else {
+                result.failed.append(raw)
+                continue
+            }
+            if !urls.contains(url) { urls.append(url) }
+        }
+
+        var done = 0
+        var pending: [String] = []
+        for url in urls {
+            if let podcast = existing(url, in: context), !podcast.episodes.isEmpty {
+                if subscribe { follow(podcast) }
+                result.added += 1
+                done += 1
+            } else {
+                pending.append(url)
+            }
+        }
+        progress(done, urls.count)
+
+        await withTaskGroup(of: (String, FeedFetcher.Outcome?).self) { group in
+            var queue = pending.makeIterator()
+            for _ in 0..<6 {
+                if let url = queue.next() { group.addTask { await fetchForImport(url) } }
+            }
+            for await (url, outcome) in group {
+                if case let .feed(parsed, etag, lastModified)? = outcome {
+                    let podcast = existing(url, in: context) ?? insertPodcast(url, context: context)
+                    if subscribe { follow(podcast) }
+                    podcast.etag = etag
+                    podcast.lastModified = lastModified
+                    podcast.lastRefreshed = .now
+                    apply(parsed, to: podcast, context: context)
+                    result.added += 1
+                } else {
+                    result.failed.append(url)
+                }
+                done += 1
+                progress(done, urls.count)
+                if let next = queue.next() { group.addTask { await fetchForImport(next) } }
+            }
+        }
+        try? context.save()
+        return result
+    }
+
     // MARK: Merge
 
     private static func insertPodcast(_ url: String, context: ModelContext) -> Podcast {
