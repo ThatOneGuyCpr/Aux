@@ -60,7 +60,9 @@ struct DownloadButton: View {
 
     var body: some View {
         Group {
-            if episode.isDownloaded {
+            if episode.isBook {
+                EmptyView()
+            } else if episode.isDownloaded {
                 Menu {
                     Button("Remove Download", systemImage: "trash", role: .destructive) { downloads.remove(episode) }
                 } label: {
@@ -129,12 +131,14 @@ struct EpisodeActions: View {
         }
         if episode.isDownloaded {
             Button("Remove Download", systemImage: "trash", role: .destructive) { downloads.remove(episode) }
-        } else if !downloads.isDownloading(episode) {
+        } else if !downloads.isDownloading(episode) && !episode.isBook {
             Button("Download", systemImage: "arrow.down.circle") { downloads.download(episode) }
         }
         if showGoToShow, let podcast = episode.podcast {
             Divider()
-            Button("Go to Show", systemImage: "square.stack") { router.open(podcast) }
+            Button(podcast.isAudiobook ? "Go to Book" : "Go to Show", systemImage: podcast.isAudiobook ? "book" : "square.stack") {
+                router.open(podcast)
+            }
         }
         if let link = URL(string: episode.link ?? episode.audioURL) {
             ShareLink(item: link, subject: Text(episode.title)) { Label("Share Episode", systemImage: "square.and.arrow.up") }

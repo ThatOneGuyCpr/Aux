@@ -33,6 +33,10 @@ final class Podcast {
     var customTintHex: Int?
     var sortIndex: Int = 0
 
+    /// 1 liked, -1 disliked, 0 neither. Feeds recommendations.
+    var rating: Int = 0
+    var isAudiobook: Bool = false
+
     @Relationship(deleteRule: .cascade, inverse: \Episode.podcast)
     var episodes: [Episode] = []
 
@@ -95,6 +99,8 @@ final class Episode {
     var isStarred: Bool = false
     var starredAt: Date?
     var notesHTML: String = ""
+    /// Audiobooks: the book's audio files, relative to the Books folder, one per line.
+    var bookFiles: String = ""
 
     var podcast: Podcast?
 
@@ -110,8 +116,15 @@ extension Episode {
         return artworkURL ?? podcast?.artworkURL
     }
     var showTitle: String { podcast?.displayTitle ?? "" }
-    var localURL: URL? { localFileName.map { DownloadPaths.directory.appendingPathComponent($0) } }
-    var isDownloaded: Bool { localFileName != nil }
+    var isBook: Bool { !bookFiles.isEmpty }
+    var bookFileURLs: [URL] {
+        bookFiles.split(separator: "\n").map { BookFiles.directory.appendingPathComponent(String($0)) }
+    }
+    var localURL: URL? {
+        if isBook { return bookFileURLs.first }
+        return localFileName.map { DownloadPaths.directory.appendingPathComponent($0) }
+    }
+    var isDownloaded: Bool { localFileName != nil && !isBook }
     var inQueue: Bool { queueOrder != nil }
     var hasProgress: Bool { position > 1 && !isPlayed }
     var remaining: Double { max(duration - position, 0) }
@@ -122,6 +135,17 @@ enum ArtworkFiles {
     static var directory: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let dir = base.appendingPathComponent("Artwork", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: dir.path) {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        return dir
+    }
+}
+
+enum BookFiles {
+    static var directory: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = base.appendingPathComponent("Books", isDirectory: true)
         if !FileManager.default.fileExists(atPath: dir.path) {
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }

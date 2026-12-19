@@ -36,16 +36,17 @@ struct AuxApp: App {
 }
 
 enum AppTab: String, Hashable, CaseIterable {
-    case shows, new, browse, search
+    case shows, new, browse, books, search
 
     /// Tabs people can reorder or hide. Search always sits apart in the tab bar.
-    static let reorderable: [AppTab] = [.shows, .new, .browse]
+    static let reorderable: [AppTab] = [.shows, .new, .browse, .books]
 
     var title: String {
         switch self {
         case .shows: "Shows"
         case .new: "New"
         case .browse: "Browse"
+        case .books: "Audiobooks"
         case .search: "Search"
         }
     }
@@ -55,6 +56,7 @@ enum AppTab: String, Hashable, CaseIterable {
         case .shows: "square.stack.fill"
         case .new: "clock.fill"
         case .browse: "square.grid.2x2.fill"
+        case .books: "books.vertical.fill"
         case .search: "magnifyingglass"
         }
     }
@@ -75,6 +77,7 @@ final class Router {
     var showsPath: [Route] = []
     var newPath: [Route] = []
     var browsePath: [Route] = []
+    var booksPath: [Route] = []
     var searchPath: [Route] = []
     var nowPlayingPresented = false
 
@@ -85,6 +88,11 @@ final class Router {
 
     func open(_ podcast: Podcast) {
         nowPlayingPresented = false
+        if podcast.isAudiobook, Appearance.shared.visibleTabs.contains(.books) {
+            tab = .books
+            booksPath = [.podcast(podcast)]
+            return
+        }
         tab = .shows
         showsPath = [.podcast(podcast)]
     }
@@ -96,6 +104,7 @@ final class Router {
         case .shows: showsPath.append(route)
         case .new: newPath.append(route)
         case .browse: browsePath.append(route)
+        case .books: booksPath.append(route)
         case .search: searchPath.append(route)
         }
     }
@@ -145,6 +154,7 @@ struct RootView: View {
                 .navigationTransition(.zoom(sourceID: "player", in: playerNamespace))
         }
         .task {
+            FeedService.likeFollowedShowsOnce(context: context)
             FeedService.cleanUpPreviews(context: context, keeping: engine.current?.feedURL)
             await FeedService.refreshIfStale(context: context)
             transfer.autoBackupIfDue(context: context, rate: engine.globalRate)
@@ -171,6 +181,7 @@ struct RootView: View {
         case .shows: NavigationStack(path: $router.showsPath) { ShowsView().withRoutes() }
         case .new: NavigationStack(path: $router.newPath) { NewView().withRoutes() }
         case .browse: NavigationStack(path: $router.browsePath) { BrowseView().withRoutes() }
+        case .books: NavigationStack(path: $router.booksPath) { AudiobooksView().withRoutes() }
         case .search: NavigationStack(path: $router.searchPath) { SearchView().withRoutes() }
         }
     }
@@ -180,7 +191,8 @@ extension View {
     func withRoutes() -> some View {
         navigationDestination(for: Route.self) { route in
             switch route {
-            case .podcast(let podcast): ShowView(podcast: podcast)
+            case .podcast(let podcast):
+                if podcast.isAudiobook { BookView(book: podcast) } else { ShowView(podcast: podcast) }
             case .episode(let episode): EpisodeView(episode: episode)
             case .store(let show): StoreShowView(show: show)
             case .category(let category): StoreListView(title: category.name, source: .category(category))

@@ -16,6 +16,31 @@ struct StoreCategory: Hashable, Identifiable, Sendable {
     let name: String
     let hue: Double
 
+    var icon: String {
+        switch id {
+        case 1489: "newspaper.fill"
+        case 1545: "sportscourt.fill"
+        case 1303: "theatermasks.fill"
+        case 1310: "music.note"
+        case 1488: "magnifyingglass"
+        case 1487: "building.columns.fill"
+        case 1324: "person.3.fill"
+        case 1321: "chart.line.uptrend.xyaxis"
+        case 1318: "cpu.fill"
+        case 1309: "film.fill"
+        case 1533: "atom"
+        case 1301: "paintpalette.fill"
+        case 1304: "graduationcap.fill"
+        case 1512: "heart.fill"
+        case 1483: "book.fill"
+        case 1502: "gamecontroller.fill"
+        case 1314: "sparkles"
+        case 1305: "figure.and.child.holdinghands"
+        case 1511: "flag.fill"
+        default: "waveform"
+        }
+    }
+
     var color: Color { Color(hue: hue, saturation: 0.6, brightness: 0.42) }
 
     static let all: [StoreCategory] = {
@@ -104,6 +129,26 @@ enum StoreAPI {
         return try await search(category.name, genreID: category.id, limit: 50)
     }
 
+    /// Artwork from a category's top shows, for its tile on Browse. One request:
+    /// Apple's chart feed carries artwork links, so no lookup is needed.
+    static func categoryArtwork(_ category: StoreCategory, count: Int = 3) async -> [String] {
+        let url = URL(string: "https://itunes.apple.com/\(country)/rss/toppodcasts/limit=\(count + 2)/genre=\(category.id)/json")!
+        if let json = try? await jsonObject(from: url) {
+            let entries = ((json as? [String: Any])?["feed"] as? [String: Any])?["entry"] as? [[String: Any]] ?? []
+            let images = entries.compactMap { entry -> String? in
+                let sizes = entry["im:image"] as? [[String: Any]] ?? []
+                guard let label = sizes.last?["label"] as? String else { return nil }
+                // Chart links point at small images; ask for a sharper copy.
+                return label.replacingOccurrences(of: "/170x170bb", with: "/400x400bb")
+                    .replacingOccurrences(of: "/100x100bb", with: "/400x400bb")
+                    .replacingOccurrences(of: "/60x60bb", with: "/400x400bb")
+            }
+            if !images.isEmpty { return Array(images.prefix(count)) }
+        }
+        let found = (try? await search(category.name, genreID: category.id, limit: count)) ?? []
+        return found.compactMap(\.artworkURL)
+    }
+
     // MARK: Plumbing
 
     private static func data(from url: URL) async throws -> Data {
@@ -123,5 +168,35 @@ enum StoreAPI {
 
     private static func jsonObject(from url: URL) async throws -> Any {
         try JSONSerialization.jsonObject(with: try await data(from: url))
+    }
+}
+
+/// Category tile artwork, kept for a day so Browse doesn't refetch it every visit.
+@MainActor
+@Observable
+final class CategoryArt {
+    static let shared = CategoryArt()
+
+    private(set) var artwork: [Int: [String]] = [:]
+    @ObservationIgnored private var loading: Set<Int> = []
+    @ObservationIgnored private let key = "auxCategoryArt"
+
+    private init() {
+        guard let saved = UserDefaults.standard.dictionary(forKey: key),
+              let stamp = saved["date"] as? Date, Date().timeIntervalSince(stamp) < 86_400,
+              let stored = saved["art"] as? [String: [String]] else { return }
+        for (id, urls) in stored { if let number = Int(id) { artwork[number] = urls } }
+    }
+
+    func load(_ category: StoreCategory) async {
+        guard artwork[category.id] == nil, !loading.contains(category.id) else { return }
+        loading.insert(category.id)
+        let urls = await StoreAPI.categoryArtwork(category)
+        loading.remove(category.id)
+        guard !urls.isEmpty else { return }
+        artwork[category.id] = urls
+        var stored: [String: [String]] = [:]
+        for (id, list) in artwork { stored[String(id)] = list }
+        UserDefaults.standard.set(["date": Date(), "art": stored], forKey: key)
     }
 }

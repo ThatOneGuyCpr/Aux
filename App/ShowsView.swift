@@ -160,6 +160,13 @@ struct ShowsView: View {
 
     @ViewBuilder
     private func showMenu(_ podcast: Podcast) -> some View {
+        Button(podcast.rating == 1 ? "Liked" : "Like", systemImage: podcast.rating == 1 ? "hand.thumbsup.fill" : "hand.thumbsup") {
+            FeedService.rate(podcast, 1)
+        }
+        Button(podcast.rating == -1 ? "Disliked" : "Dislike", systemImage: podcast.rating == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown") {
+            FeedService.rate(podcast, -1)
+        }
+        Divider()
         Button("Refresh", systemImage: "arrow.clockwise") {
             Task { try? await FeedService.refresh(podcast, context: context, force: true) }
         }

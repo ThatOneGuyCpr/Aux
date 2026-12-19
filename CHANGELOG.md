@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1
+
+- Like and dislike shows: thumbs up and down on every show page and in a show's long-press menu. Following a show likes it; unfollowing removes the like without turning it into a dislike. Shows you've followed already count as liked. Ratings are saved in backups and will feed For You
+- Category tiles on Browse now show artwork from each category's top shows, refreshed daily
+- Audiobooks tab: add books from Files as one file, a folder, or several files that make up one book. MP3, M4B, M4A, AAC, FLAC, WAV and AIFF work; copy-protected books from Audible, Apple Books or library apps get a clear message instead. Books split into several files play as one book with a chapter per file. M4B chapters show up too
+- Book pages with cover, author, progress, chapters, and Book Settings for speed and look
+- Hide or move the Audiobooks tab in Settings > Appearance > Tabs
+
 ## 0.5.0
 
 Make it yours. Everything lives in Settings > Appearance.

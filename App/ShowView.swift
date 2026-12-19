@@ -144,9 +144,30 @@ struct ShowView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .sensoryFeedback(.success, trigger: podcast.isSubscribed)
+
+                Button {
+                    FeedService.rate(podcast, 1)
+                } label: {
+                    Image(systemName: podcast.rating == 1 ? "hand.thumbsup.fill" : "hand.thumbsup")
+                        .foregroundStyle(podcast.rating == 1 ? Color.auxRed : Color.primary)
+                        .frame(width: 46)
+                }
+                .accessibilityLabel(podcast.rating == 1 ? "Liked" : "Like")
+                .accessibilityAddTraits(podcast.rating == 1 ? .isSelected : [])
+
+                Button {
+                    FeedService.rate(podcast, -1)
+                } label: {
+                    Image(systemName: podcast.rating == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+                        .foregroundStyle(podcast.rating == -1 ? Color.auxRed : Color.primary)
+                        .frame(width: 46)
+                }
+                .accessibilityLabel(podcast.rating == -1 ? "Disliked" : "Dislike")
+                .accessibilityAddTraits(podcast.rating == -1 ? .isSelected : [])
             }
             .font(.body.weight(.bold))
             .buttonStyle(HeaderButtonStyle())
+            .sensoryFeedback(.selection, trigger: podcast.rating)
 
             if !podcast.summary.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -305,6 +326,7 @@ struct ShowSettingsView: View {
                          : "Changing speed in the player while this show is playing updates this setting.")
                 }
 
+                if !podcast.isAudiobook {
                 Section {
                     Stepper(value: Binding(get: { podcast.skipIntro }, set: { podcast.skipIntro = $0 }), in: 0...300, step: 5) {
                         LabeledContent("Skip Intro", value: secondsLabel(podcast.skipIntro))
@@ -314,6 +336,7 @@ struct ShowSettingsView: View {
                     }
                 } footer: {
                     Text("Every episode starts after the intro, and counts as finished when the outro begins.")
+                }
                 }
 
                 Section {
@@ -337,15 +360,18 @@ struct ShowSettingsView: View {
                 } header: {
                     Text("Look")
                 } footer: {
-                    Text("Your own name, artwork and header color for this show. They stay when the feed updates.")
+                    Text(podcast.isAudiobook ? "Your own name, cover and header color for this book."
+                         : "Your own name, artwork and header color for this show. They stay when the feed updates.")
                 }
 
-                Section("Episodes") {
-                    Picker("Order", selection: Binding(get: { podcast.oldestFirst }, set: { podcast.oldestFirst = $0 })) {
-                        Text("Newest First").tag(false)
-                        Text("Oldest First").tag(true)
+                if !podcast.isAudiobook {
+                    Section("Episodes") {
+                        Picker("Order", selection: Binding(get: { podcast.oldestFirst }, set: { podcast.oldestFirst = $0 })) {
+                            Text("Newest First").tag(false)
+                            Text("Oldest First").tag(true)
+                        }
+                        Toggle("Hide Played", isOn: Binding(get: { podcast.hidePlayed }, set: { podcast.hidePlayed = $0 }))
                     }
-                    Toggle("Hide Played", isOn: Binding(get: { podcast.hidePlayed }, set: { podcast.hidePlayed = $0 }))
                 }
             }
             .navigationTitle(podcast.displayTitle)

@@ -152,6 +152,19 @@ final class PlayerEngine {
         if !isPlaying { resume() }
     }
 
+    /// Stops and clears the player if this episode is loaded, before its files go away.
+    func unloadIfCurrent(_ episode: Episode) {
+        guard isCurrent(episode) else { return }
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        loadToken = UUID()
+        current = nil
+        chapters = []
+        currentTime = 0
+        duration = 0
+        updateNowPlaying()
+    }
+
     func toggleStar(_ episode: Episode) {
         episode.isStarred.toggle()
         episode.starredAt = episode.isStarred ? .now : nil
@@ -236,8 +249,41 @@ final class PlayerEngine {
             episode.queueOrder = nil
         }
 
-        guard let url = episode.streamURL else { return }
-        let item = AVPlayerItem(url: url)
+        let artworkURL = episode.artwork
+        let files = episode.bookFileURLs
+        if files.count > 1 {
+            // A book split across files plays as one stitched-together track, each file a chapter.
+            player.replaceCurrentItem(with: nil)
+            updateNowPlaying()
+            Task {
+                guard let book = await BookAssets.stitch(files), loadToken == token else { return }
+                if book.duration > 0 {
+                    duration = book.duration
+                    if abs(episode.duration - book.duration) > 2 { episode.duration = book.duration }
+                }
+                chapters = book.chapters
+                start(AVPlayerItem(asset: book.asset), episode: episode, autoplay: autoplay, token: token, findChapters: false)
+            }
+        } else if let url = episode.streamURL {
+            start(AVPlayerItem(url: url), episode: episode, autoplay: autoplay, token: token, findChapters: true)
+        } else {
+            return
+        }
+
+        Task {
+            if let artworkURL, let image = await ImageCache.shared.image(artworkURL), loadToken == token {
+                artwork = Self.makeArtwork(image)
+                updateNowPlaying()
+            }
+            if let color = await ImageCache.shared.tint(artworkURL), loadToken == token {
+                tint = color
+            }
+            let colors = await ImageCache.shared.palette(artworkURL)
+            if loadToken == token { palette = colors }
+        }
+    }
+
+    private func start(_ item: AVPlayerItem, episode: Episode, autoplay: Bool, token: UUID, findChapters: Bool) {
         item.preferredForwardBufferDuration = 60
         player.replaceCurrentItem(with: item)
         player.defaultRate = rate
@@ -250,8 +296,8 @@ final class PlayerEngine {
         }
         updateNowPlaying()
 
+        guard findChapters else { return }
         let chaptersURL = episode.chaptersURL
-        let artworkURL = episode.artwork
         Task {
             if let loaded = try? await item.asset.load(.duration), loaded.isNumeric, loaded.seconds > 0, loadToken == token {
                 duration = loaded.seconds
@@ -262,17 +308,6 @@ final class PlayerEngine {
         Task {
             let found = await ChapterLoader.load(jsonURL: chaptersURL, asset: item.asset)
             if loadToken == token { chapters = found }
-        }
-        Task {
-            if let artworkURL, let image = await ImageCache.shared.image(artworkURL), loadToken == token {
-                artwork = Self.makeArtwork(image)
-                updateNowPlaying()
-            }
-            if let color = await ImageCache.shared.tint(artworkURL), loadToken == token {
-                tint = color
-            }
-            let colors = await ImageCache.shared.palette(artworkURL)
-            if loadToken == token { palette = colors }
         }
     }
 

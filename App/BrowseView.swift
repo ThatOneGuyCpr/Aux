@@ -58,14 +58,7 @@ struct BrowseView: View {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                         ForEach(StoreCategory.all) { category in
                             NavigationLink(value: Route.category(category)) {
-                                Text(category.name)
-                                    .font(.subheadline.weight(.bold))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(2)
-                                    .frame(maxWidth: .infinity, minHeight: 62, alignment: .bottomLeading)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 10)
-                                    .background(RoundedRectangle(cornerRadius: 12).fill(category.color))
+                                CategoryTile(category: category)
                             }
                             .buttonStyle(.plain)
                         }
@@ -96,6 +89,53 @@ struct BrowseView: View {
         } catch {
             if top.isEmpty { self.error = error.localizedDescription }
         }
+    }
+}
+
+/// A colored tile with the category's top artwork fanned in the corner.
+private struct CategoryTile: View {
+    let category: StoreCategory
+    private var art: [String] { CategoryArt.shared.artwork[category.id] ?? [] }
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            RoundedRectangle(cornerRadius: 14).fill(category.color.gradient)
+            ZStack {
+                if art.count > 1 {
+                    ArtworkView(url: art[1], cornerRadius: 8)
+                        .frame(width: 62, height: 62)
+                        .rotationEffect(.degrees(-6))
+                        .offset(x: -30, y: 8)
+                        .opacity(0.9)
+                }
+                if let first = art.first {
+                    ArtworkView(url: first, cornerRadius: 8)
+                        .frame(width: 70, height: 70)
+                        .rotationEffect(.degrees(14))
+                        .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
+                } else {
+                    Image(systemName: category.icon)
+                        .font(.system(size: 40, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.35))
+                        .rotationEffect(.degrees(12))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .offset(x: 14, y: -6)
+            .accessibilityHidden(true)
+
+            Text(category.name)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.white)
+                .lineLimit(2)
+                .shadow(color: .black.opacity(0.3), radius: 3)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: 120, alignment: .leading)
+        }
+        .frame(height: 96)
+        .clipShape(.rect(cornerRadius: 14))
+        .task { await CategoryArt.shared.load(category) }
     }
 }
 

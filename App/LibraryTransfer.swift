@@ -104,6 +104,8 @@ struct LibraryBackup: Codable {
         var customTitle: String?
         var customTintHex: Int?
         var sortIndex: Int?
+        // Added with likes.
+        var rating: Int?
     }
 
     struct EpisodeState: Codable {
@@ -167,13 +169,14 @@ final class LibraryTransfer {
 
         let neededFeeds = Set(touched.map(\.feedURL))
         let shows = podcasts
-            .filter { $0.isSubscribed || neededFeeds.contains($0.feedURL) }
+            .filter { !$0.isAudiobook && ($0.isSubscribed || neededFeeds.contains($0.feedURL) || $0.rating != 0) }
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
             .map { LibraryBackup.Show(feedURL: $0.feedURL, title: $0.title, subscribed: $0.isSubscribed, subscribedAt: $0.subscribedAt,
                                       customSpeed: $0.customSpeed, skipIntro: $0.skipIntro, skipOutro: $0.skipOutro,
                                       oldestFirst: $0.oldestFirst, hidePlayed: $0.hidePlayed,
-                                      customTitle: $0.customTitle, customTintHex: $0.customTintHex, sortIndex: $0.sortIndex) }
-        let states = touched.map {
+                                      customTitle: $0.customTitle, customTintHex: $0.customTintHex, sortIndex: $0.sortIndex,
+                                      rating: $0.rating) }
+        let states = touched.filter { !$0.isBook }.map {
             LibraryBackup.EpisodeState(feedURL: $0.feedURL, guid: $0.guid, position: $0.position, isPlayed: $0.isPlayed,
                                        isNew: $0.isNew, lastPlayedAt: $0.lastPlayedAt, queueOrder: $0.queueOrder,
                                        isStarred: $0.isStarred)
@@ -375,6 +378,7 @@ final class LibraryTransfer {
             if let title = show.customTitle { podcast.customTitle = title }
             if let tint = show.customTintHex { podcast.customTintHex = tint }
             if let index = show.sortIndex { podcast.sortIndex = index }
+            if let rating = show.rating { podcast.rating = rating }
         }
         try? context.save()
         if backup.playbackRate > 0 { engine.setGlobalRate(backup.playbackRate) }

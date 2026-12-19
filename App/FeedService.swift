@@ -95,14 +95,23 @@ enum FeedService {
         return podcast
     }
 
+    /// Following a show likes it.
     static func follow(_ podcast: Podcast) {
         guard !podcast.isSubscribed else { return }
         podcast.isSubscribed = true
         podcast.subscribedAt = .now
+        podcast.rating = 1
     }
 
+    /// Tapping the same rating again clears it.
+    static func rate(_ podcast: Podcast, _ value: Int) {
+        podcast.rating = podcast.rating == value ? 0 : value
+    }
+
+    /// Unfollowing takes the like away but never turns it into a dislike.
     static func unfollow(_ podcast: Podcast) {
         podcast.isSubscribed = false
+        if podcast.rating == 1 { podcast.rating = 0 }
         for episode in podcast.episodes where episode.isNew { episode.isNew = false }
     }
 
@@ -152,6 +161,16 @@ enum FeedService {
     }
 
     /// Refreshes on app open, at most every 15 minutes.
+    /// Shows followed before likes existed count as liked.
+    static func likeFollowedShowsOnce(context: ModelContext) {
+        let key = "auxFollowedLiked"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        let followed = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { $0.isSubscribed }))) ?? []
+        for podcast in followed where podcast.rating == 0 { podcast.rating = 1 }
+        try? context.save()
+        UserDefaults.standard.set(true, forKey: key)
+    }
+
     static func refreshIfStale(context: ModelContext) async {
         // 0.4 started saving full show notes. Feeds that haven't changed would answer
         // "not modified" and never fill them in, so refetch everything once.
@@ -173,7 +192,8 @@ enum FeedService {
     /// Store previews nobody followed or listened to get removed on launch.
     static func cleanUpPreviews(context: ModelContext, keeping: String?) {
         let previews = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { !$0.isSubscribed }))) ?? []
-        for podcast in previews where podcast.feedURL != keeping {
+        // Rated shows and audiobooks stay: ratings feed recommendations.
+        for podcast in previews where podcast.feedURL != keeping && podcast.rating == 0 && !podcast.isAudiobook {
             let used = podcast.episodes.contains { $0.lastPlayedAt != nil || $0.localFileName != nil || $0.queueOrder != nil }
             if !used { context.delete(podcast) }
         }
