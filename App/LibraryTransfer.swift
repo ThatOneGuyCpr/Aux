@@ -112,6 +112,10 @@ struct LibraryBackup: Codable {
         var archivePlayedDays: Int?
         var archiveUnplayedDays: Int?
         var keepLatest: Int?
+        // Added in 0.7.
+        var effectsOverride: Bool?
+        var trimLevel: Int?
+        var volumeBoost: Bool?
     }
 
     struct PlaylistBackup: Codable {
@@ -204,7 +208,8 @@ final class LibraryTransfer {
                                       customTitle: $0.customTitle, customTintHex: $0.customTintHex, sortIndex: $0.sortIndex,
                                       rating: $0.rating, autoDownload: $0.autoDownload, archiveOverride: $0.archiveOverride,
                                       archivePlayedDays: $0.archivePlayedDays, archiveUnplayedDays: $0.archiveUnplayedDays,
-                                      keepLatest: $0.keepLatest) }
+                                      keepLatest: $0.keepLatest, effectsOverride: $0.effectsOverride,
+                                      trimLevel: $0.trimLevel, volumeBoost: $0.volumeBoost) }
         let states = touched.filter { !$0.isBook }.map {
             LibraryBackup.EpisodeState(feedURL: $0.feedURL, guid: $0.guid, position: $0.position, isPlayed: $0.isPlayed,
                                        isNew: $0.isNew, lastPlayedAt: $0.lastPlayedAt, queueOrder: $0.queueOrder,
@@ -427,6 +432,9 @@ final class LibraryTransfer {
             if let days = show.archivePlayedDays { podcast.archivePlayedDays = days }
             if let days = show.archiveUnplayedDays { podcast.archiveUnplayedDays = days }
             if let keep = show.keepLatest { podcast.keepLatest = keep }
+            if let own = show.effectsOverride { podcast.effectsOverride = own }
+            if let trim = show.trimLevel { podcast.trimLevel = trim }
+            if let boost = show.volumeBoost { podcast.volumeBoost = boost }
         }
         // Playlists and bookmarks: add what isn't already here, matched by name and by spot.
         let existingLists = (try? context.fetch(FetchDescriptor<Playlist>())) ?? []

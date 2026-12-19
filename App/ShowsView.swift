@@ -391,9 +391,6 @@ struct SettingsView: View {
     @State private var refreshing = false
     @State private var confirmRemoveDownloads = false
     @State private var storage: Int64 = 0
-    @AppStorage(PlayerEngine.skipBackKey) private var skipBack = 15
-    @AppStorage(PlayerEngine.skipForwardKey) private var skipForward = 30
-    @AppStorage(PlayerEngine.smartResumeKey) private var smartResume = true
 
     private enum PickerMode { case importFile, backupFolder }
 
@@ -407,12 +404,17 @@ struct SettingsView: View {
                         Label("Appearance", systemImage: "paintbrush")
                     }
                     NavigationLink {
+                        PlaybackSettingsView()
+                    } label: {
+                        Label("Playback", systemImage: "play.circle")
+                    }
+                    NavigationLink {
                         LibrarySettingsView()
                     } label: {
                         Label("Library", systemImage: "books.vertical")
                     }
                 } footer: {
-                    Text("Appearance has themes, layouts and controls. Library has auto-download, download cleanup and archive rules.")
+                    Text("Playback has trim silence, volume boost, skips, autoplay, headphone buttons and the sleep timer. Library has auto-download, cleanup and archive rules.")
                 }
 
                 Section {
@@ -442,19 +444,6 @@ struct SettingsView: View {
                     Text("Pick a folder in Files, ideally in iCloud Drive. Aux saves a backup there when you open it, at most once an hour, and keeps the latest 10. If LiveContainer is ever deleted, restore from the newest one.")
                 }
 
-                Section {
-                    Picker("Skip Back", selection: $skipBack) {
-                        ForEach(PlayerEngine.skipChoices, id: \.self) { Text("\($0) seconds").tag($0) }
-                    }
-                    Picker("Skip Forward", selection: $skipForward) {
-                        ForEach(PlayerEngine.skipChoices, id: \.self) { Text("\($0) seconds").tag($0) }
-                    }
-                    Toggle("Smart Resume", isOn: $smartResume)
-                } header: {
-                    Text("Playback")
-                } footer: {
-                    Text("Smart Resume rewinds a little when you come back after a pause: 3 seconds after a few minutes, up to 20 after an hour or more. Set speed, intro and outro skips per show from a show's ••• menu.")
-                }
 
                 Section {
                     if let backupURL {
@@ -538,8 +527,6 @@ struct SettingsView: View {
                     Task { await transfer.importFile(url, context: context, engine: engine) }
                 }
             }
-            .onChange(of: skipBack) { engine.applySkipSettings() }
-            .onChange(of: skipForward) { engine.applySkipSettings() }
             .confirmationDialog("Remove all downloaded episodes?", isPresented: $confirmRemoveDownloads, titleVisibility: .visible) {
                 Button("Remove All Downloads", role: .destructive) {
                     downloads.removeAll()

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0
+
+Better sound.
+
+- Trim Silence (#1): Mild, Medium or Maximum. Aux speeds through pauses as they come, on streams and downloads alike, and keeps a running total of time saved. "Trimming pause" shows on the artwork while it works
+- Volume Boost (#2): lifts quiet voices and holds back loud ones, without clipping
+- Effects per show: give any show its own trim and boost in Show Settings, or change them on the spot from Now Playing's ••• menu (or add an Effects button to the player)
+- Skip chapters (#7): in the chapter list, tap a chapter's circle to skip it. Settings > Playback can also skip chapters a show labels as an ad, sponsor or promo
+- Sleep timer extras (#6): end of chapter, a 30-second fade out, and shake to add five minutes
+- Headphone buttons (#9): choose what double and triple presses do: skip, next or previous chapter, next in Up Next, or restart
+- Autoplay (#10): when Up Next runs out, play the same show's next episode, the newest unplayed episode, or stop
+- Video podcasts (#11): video plays in Now Playing with a full-screen view, and switches to audio when you lock the phone or leave Aux
+- Settings has a new Playback page with all of the above plus skip lengths and Smart Resume
+
 ## 0.6.0
 
 Library.

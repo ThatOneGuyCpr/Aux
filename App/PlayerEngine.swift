@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreMotion
 import MediaPlayer
 import Observation
 import SwiftData
@@ -9,6 +10,38 @@ enum SleepTimer: Equatable {
     case off
     case at(Date)
     case endOfEpisode
+    case endOfChapter
+}
+
+/// Playback settings that live outside the engine's own state.
+enum PlaybackSettings {
+    static let trimKey = "aux.trimLevel"
+    static let boostKey = "aux.volumeBoost"
+    static let skipAdChaptersKey = "aux.skipAdChapters"
+    static let autoplayKey = "aux.autoplay"
+    static let remoteNextKey = "aux.remoteNext"
+    static let remotePreviousKey = "aux.remotePrevious"
+    static let sleepFadeKey = "aux.sleepFade"
+    static let sleepShakeKey = "aux.sleepShake"
+    static let timeSavedKey = "aux.timeSavedSilence"
+
+    static var trimLevel: Int { UserDefaults.standard.integer(forKey: trimKey) }
+    static var volumeBoost: Bool { UserDefaults.standard.bool(forKey: boostKey) }
+    static var skipAdChapters: Bool { UserDefaults.standard.bool(forKey: skipAdChaptersKey) }
+    static var autoplay: String { UserDefaults.standard.string(forKey: autoplayKey) ?? "show" }
+    static var remoteNext: String { UserDefaults.standard.string(forKey: remoteNextKey) ?? "skip" }
+    static var remotePrevious: String { UserDefaults.standard.string(forKey: remotePreviousKey) ?? "skip" }
+    static var sleepFade: Bool { UserDefaults.standard.object(forKey: sleepFadeKey) as? Bool ?? true }
+    static var sleepShake: Bool { UserDefaults.standard.object(forKey: sleepShakeKey) as? Bool ?? true }
+    static var timeSaved: Double { UserDefaults.standard.double(forKey: timeSavedKey) }
+
+    static let trimLabels = ["Off", "Mild", "Medium", "Maximum"]
+
+    /// Chapter titles that are almost always ads.
+    static func looksLikeAd(_ title: String) -> Bool {
+        title.range(of: "\\b(ad|ads|ad break|advert|advertisement|sponsor|sponsors|sponsored|promo|commercial)\\b",
+                    options: [.regularExpression, .caseInsensitive]) != nil
+    }
 }
 
 @MainActor
@@ -22,6 +55,9 @@ final class PlayerEngine {
     private(set) var chapters: [Chapter] = []
     private(set) var tint: Color = Color(white: 0.16)
     private(set) var palette: [Color] = []
+    private(set) var hasVideo = false
+    /// True while trim silence is speeding through a pause.
+    private(set) var trimmingPause = false
     private(set) var sleepTimer: SleepTimer = .off
 
     static let speeds: [Float] = [0.8, 1.0, 1.2, 1.5, 1.8, 2.0]
@@ -37,6 +73,17 @@ final class PlayerEngine {
     @ObservationIgnored private var loadToken = UUID()
     @ObservationIgnored private var pausedAt: Date?
     @ObservationIgnored private var outroHandled = false
+    @ObservationIgnored private let effects = EffectsState()
+    @ObservationIgnored private var tapAttached = false
+    @ObservationIgnored private var pauseStarted: Date?
+    @ObservationIgnored private var pauseMultiplier: Float = 1
+    @ObservationIgnored private let motion = CMMotionManager()
+    @ObservationIgnored private var lastShake = Date.distantPast
+    @ObservationIgnored private var shakeHits = 0
+    @ObservationIgnored private var fading = false
+
+    /// The player itself, for drawing video.
+    var videoPlayer: AVPlayer { player }
 
     private static let rateKey = "auxPlaybackRate"
     static let skipBackKey = "auxSkipBack"
@@ -128,6 +175,8 @@ final class PlayerEngine {
     func pause() {
         player.pause()
         pausedAt = .now
+        endPauseTrim()
+        restoreVolume()
         savePosition()
     }
 
@@ -201,10 +250,184 @@ final class PlayerEngine {
 
     func setSleepTimer(_ timer: SleepTimer) {
         sleepTimer = timer
+        restoreVolume()
+        updateShakeWatch()
     }
 
     func setSleepTimer(minutes: Int) {
-        sleepTimer = .at(Date().addingTimeInterval(Double(minutes) * 60))
+        setSleepTimer(.at(Date().addingTimeInterval(Double(minutes) * 60)))
+    }
+
+    /// Seconds until the sleep timer stops playback, when it can be known.
+    var secondsUntilSleep: Double? {
+        switch sleepTimer {
+        case .off: return nil
+        case .at(let date): return date.timeIntervalSinceNow
+        case .endOfEpisode: return duration > 0 ? (duration - currentTime) / Double(max(rate, 0.5)) : nil
+        case .endOfChapter:
+            guard let next = chapters.first(where: { $0.start > currentTime + 0.5 }) else {
+                return duration > 0 ? (duration - currentTime) / Double(max(rate, 0.5)) : nil
+            }
+            return (next.start - currentTime) / Double(max(rate, 0.5))
+        }
+    }
+
+    private func restoreVolume() {
+        if fading {
+            fading = false
+            player.volume = 1
+        }
+    }
+
+    // MARK: Shake to extend
+
+    /// While a sleep timer runs, a firm shake adds five minutes.
+    private func updateShakeWatch() {
+        let wanted = sleepTimer != .off && PlaybackSettings.sleepShake && motion.isAccelerometerAvailable
+        if wanted, !motion.isAccelerometerActive {
+            motion.accelerometerUpdateInterval = 1.0 / 20
+            motion.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
+                guard let data else { return }
+                let a = data.acceleration
+                let force = (a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()
+                MainActor.assumeIsolated { self?.sensed(force) }
+            }
+        } else if !wanted, motion.isAccelerometerActive {
+            motion.stopAccelerometerUpdates()
+        }
+    }
+
+    private func sensed(_ force: Double) {
+        guard force > 2.4 else { return }
+        let now = Date()
+        shakeHits = now.timeIntervalSince(lastShake) < 0.8 ? shakeHits + 1 : 1
+        lastShake = now
+        guard shakeHits >= 2 else { return }
+        shakeHits = 0
+        let base = max(secondsUntilSleep ?? 0, 0)
+        sleepTimer = .at(Date().addingTimeInterval(base + 300))
+        restoreVolume()
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+
+    // MARK: Effects
+
+    /// Trim silence and boost for what's playing: the show's own when it has them, else app-wide.
+    var effectiveEffects: EffectsState.Values {
+        if let podcast = current?.podcast, podcast.effectsOverride {
+            return EffectsState.Values(boost: podcast.volumeBoost, trimLevel: podcast.trimLevel)
+        }
+        return EffectsState.Values(boost: PlaybackSettings.volumeBoost, trimLevel: PlaybackSettings.trimLevel)
+    }
+
+    /// Call after any effects setting changes.
+    func applyEffects() {
+        let values = effectiveEffects
+        effects.update(values)
+        if values.trimLevel == 0 { endPauseTrim() }
+        if (values.boost || values.trimLevel > 0), !tapAttached, let item = player.currentItem {
+            attachTap(to: item)
+        }
+    }
+
+    private func attachTap(to item: AVPlayerItem) {
+        tapAttached = true
+        let state = effects
+        let token = loadToken
+        Task {
+            let attached = await AudioTap.attach(to: item, state: state) { [weak self] silent in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { self?.pauseDetected(silent) }
+                }
+            }
+            if !attached, loadToken == token { tapAttached = false }
+        }
+    }
+
+    private func pauseDetected(_ silent: Bool) {
+        let level = min(max(effectiveEffects.trimLevel, 0), 3)
+        if silent {
+            guard isPlaying, level > 0, pauseStarted == nil else { return }
+            pauseMultiplier = EffectsState.pauseSpeed[level]
+            pauseStarted = Date()
+            trimmingPause = true
+            player.rate = min(rate * pauseMultiplier, 4)
+        } else {
+            endPauseTrim()
+        }
+    }
+
+    private func endPauseTrim() {
+        guard let started = pauseStarted else { return }
+        pauseStarted = nil
+        trimmingPause = false
+        if player.rate > 0 { player.rate = rate }
+        // Wall time spent in the pause at the faster speed, against the time it would have taken.
+        let saved = Date().timeIntervalSince(started) * Double(pauseMultiplier - 1)
+        UserDefaults.standard.set(PlaybackSettings.timeSaved + saved, forKey: PlaybackSettings.timeSavedKey)
+    }
+
+    // MARK: Headphone buttons
+
+    /// Headphone double and triple presses arrive as next and previous track. Left on Skip,
+    /// those commands stay off and the lock screen keeps its skip buttons.
+    func applyRemoteSettings() {
+        let center = MPRemoteCommandCenter.shared()
+        center.nextTrackCommand.isEnabled = PlaybackSettings.remoteNext != "skip"
+        center.previousTrackCommand.isEnabled = PlaybackSettings.remotePrevious != "skip"
+    }
+
+    private func remoteNext() {
+        switch PlaybackSettings.remoteNext {
+        case "chapter":
+            chapters.isEmpty ? skipForward() : nextChapter()
+        case "upNext":
+            if let next = queue().first { load(next, autoplay: true) } else { skipForward() }
+        default:
+            skipForward()
+        }
+    }
+
+    private func remotePrevious() {
+        switch PlaybackSettings.remotePrevious {
+        case "chapter":
+            chapters.isEmpty ? skipBack() : previousChapter()
+        case "restart":
+            seek(to: 0)
+        default:
+            skipBack()
+        }
+    }
+
+    // MARK: Chapter skipping
+
+    func isSkipped(_ chapter: Chapter, in episode: Episode) -> Bool {
+        let marks = episode.skippedChapters.split(separator: ",").compactMap { Int($0) }
+        if marks.contains(Int(chapter.start)) { return true }
+        return PlaybackSettings.skipAdChapters && PlaybackSettings.looksLikeAd(chapter.title)
+    }
+
+    func toggleSkip(_ chapter: Chapter, in episode: Episode) {
+        var marks = episode.skippedChapters.split(separator: ",").compactMap { Int($0) }
+        let start = Int(chapter.start)
+        if let index = marks.firstIndex(of: start) { marks.remove(at: index) } else { marks.append(start) }
+        episode.skippedChapters = marks.map(String.init).joined(separator: ",")
+    }
+
+    func nextChapter() {
+        guard let next = chapters.first(where: { $0.start > currentTime + 1 }) else { return }
+        seek(to: next.start)
+    }
+
+    func previousChapter() {
+        // Within the first few seconds of a chapter, go to the one before; otherwise restart this one.
+        let starts = chapters.filter { $0.start <= currentTime }.map(\.start)
+        guard let currentStart = starts.last else { seek(to: 0); return }
+        if currentTime - currentStart < 4, starts.count > 1 {
+            seek(to: starts[starts.count - 2])
+        } else {
+            seek(to: currentStart)
+        }
     }
 
     func markPlayed(_ episode: Episode) {
@@ -233,6 +456,9 @@ final class PlayerEngine {
         artwork = nil
         pausedAt = nil
         outroHandled = false
+        endPauseTrim()
+        tapAttached = false
+        hasVideo = false
         duration = episode.duration
         rate = episode.podcast?.customSpeed ?? globalRate
         if episode.isPlayed || (episode.duration > 0 && episode.position > episode.duration - 15) {
@@ -288,6 +514,11 @@ final class PlayerEngine {
         item.preferredForwardBufferDuration = 60
         player.replaceCurrentItem(with: item)
         player.defaultRate = rate
+        applyEffects()
+        Task {
+            let video = (try? await item.asset.loadTracks(withMediaType: .video)) ?? []
+            if loadToken == token { hasVideo = !video.isEmpty }
+        }
         if episode.position > 1 {
             player.seek(to: CMTime(seconds: episode.position, preferredTimescale: 600))
         }
@@ -335,12 +566,34 @@ final class PlayerEngine {
         currentTime = 0
         try? context.save()
 
-        if sleepTimer == .endOfEpisode {
-            sleepTimer = .off
+        if sleepTimer == .endOfEpisode || sleepTimer == .endOfChapter {
+            setSleepTimer(.off)
             return
         }
-        if let next = queue().first {
+        if let next = queue().first ?? autoplayNext(after: finished) {
             load(next, autoplay: true)
+        }
+    }
+
+    /// When Up Next is empty: the next episode of the same show, or the newest unplayed anywhere.
+    private func autoplayNext(after finished: Episode) -> Episode? {
+        guard let podcast = finished.podcast, !podcast.isAudiobook else { return nil }
+        switch PlaybackSettings.autoplay {
+        case "show":
+            let candidates = podcast.episodes.filter { !$0.isPlayed && !$0.isArchived && $0.key != finished.key }
+            if podcast.oldestFirst {
+                return candidates.filter { $0.pubDate > finished.pubDate }.min { $0.pubDate < $1.pubDate }
+            }
+            return candidates.max { $0.pubDate < $1.pubDate }
+        case "newest":
+            let cutoff = Date().addingTimeInterval(-30 * 86_400)
+            var descriptor = FetchDescriptor<Episode>(predicate: #Predicate { !$0.isPlayed && !$0.isArchived && $0.pubDate > cutoff },
+                                                      sortBy: [SortDescriptor(\.pubDate, order: .reverse)])
+            descriptor.fetchLimit = 40
+            let recent = (try? context.fetch(descriptor)) ?? []
+            return recent.first { $0.key != finished.key && $0.podcast?.isSubscribed == true }
+        default:
+            return nil
         }
     }
 
@@ -510,8 +763,28 @@ final class PlayerEngine {
             current?.position = currentTime
         }
         if case .at(let deadline) = sleepTimer, Date() >= deadline {
-            sleepTimer = .off
             pause()
+            setSleepTimer(.off)
+        }
+        if sleepTimer == .endOfChapter, isPlaying, let left = secondsUntilSleep, left <= 0.3 {
+            pause()
+            setSleepTimer(.off)
+        }
+        // Fade out over the last 30 seconds before the sleep timer stops.
+        if PlaybackSettings.sleepFade, isPlaying, let left = secondsUntilSleep, left < 30 {
+            fading = true
+            player.volume = Float(max(left / 30, 0.05))
+        }
+        // Skipped chapters: jump to the next chapter you haven't skipped.
+        if isPlaying, !outroHandled, let episode = current, let chapter = currentChapter, isSkipped(chapter, in: episode) {
+            if let next = chapters.first(where: { $0.start > chapter.start && !isSkipped($0, in: episode) }) {
+                seek(to: next.start)
+            } else {
+                // Everything left is skipped: the episode is done.
+                outroHandled = true
+                player.pause()
+                finishedCurrent()
+            }
         }
         // Skip outro: treat the episode as finished once the outro starts.
         if !outroHandled, isPlaying, let outro = current?.podcast?.skipOutro, outro > 0,
@@ -561,8 +834,15 @@ final class PlayerEngine {
             MainActor.assumeIsolated { self?.setRate(newRate) }
             return .success
         }
-        center.nextTrackCommand.isEnabled = false
-        center.previousTrackCommand.isEnabled = false
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            MainActor.assumeIsolated { self?.remoteNext() }
+            return .success
+        }
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            MainActor.assumeIsolated { self?.remotePrevious() }
+            return .success
+        }
+        applyRemoteSettings()
     }
 
     private func updateNowPlaying() {

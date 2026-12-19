@@ -12,6 +12,8 @@ struct NowPlayingView: View {
     @State private var showingQueue = false
     @State private var showingChapters = false
     @State private var addingBookmark = false
+    @State private var showingEffects = false
+    @State private var showingFullVideo = false
     @State private var bookmarkTime: Double = 0
     @State private var bookmarkNote = ""
     @AppStorage(PlayerEngine.skipBackKey) private var skipBack = 15
@@ -37,6 +39,8 @@ struct NowPlayingView: View {
         }
         .sheet(isPresented: $showingQueue) { UpNextSheet() }
         .sheet(isPresented: $showingChapters) { ChaptersSheet() }
+        .sheet(isPresented: $showingEffects) { EffectsSheet() }
+        .fullScreenCover(isPresented: $showingFullVideo) { FullScreenVideo(player: engine.videoPlayer) }
         .alert("Bookmark at \(formatClock(bookmarkTime))", isPresented: $addingBookmark) {
             TextField("Note (optional)", text: $bookmarkNote)
             Button("Save") { engine.addBookmark(note: bookmarkNote, at: bookmarkTime) }
@@ -58,11 +62,43 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 12)
 
-            ArtworkView(url: episode.artwork, cornerRadius: 14)
-                .shadow(color: .black.opacity(0.5), radius: 30, y: 18)
-                .scaleEffect(engine.isPlaying ? 1 : 0.86)
-                .animation(.spring(response: 0.45, dampingFraction: 0.7), value: engine.isPlaying)
-                .padding(.horizontal, 6)
+            Group {
+                if engine.hasVideo {
+                    VideoSurface(player: engine.videoPlayer)
+                        .aspectRatio(16 / 9, contentMode: .fit)
+                        .background(Color.black)
+                        .clipShape(.rect(cornerRadius: 14))
+                        .overlay(alignment: .bottomTrailing) {
+                            Button { showingFullVideo = true } label: {
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .font(.footnote.weight(.bold))
+                                    .padding(8)
+                                    .background(Circle().fill(.black.opacity(0.5)))
+                            }
+                            .buttonStyle(.plain)
+                            .padding(8)
+                            .accessibilityLabel("Full screen video")
+                        }
+                } else {
+                    ArtworkView(url: episode.artwork, cornerRadius: 14)
+                        .scaleEffect(engine.isPlaying ? 1 : 0.86)
+                        .animation(.spring(response: 0.45, dampingFraction: 0.7), value: engine.isPlaying)
+                }
+            }
+            .shadow(color: .black.opacity(0.5), radius: 30, y: 18)
+            .padding(.horizontal, 6)
+            .overlay(alignment: .top) {
+                if engine.trimmingPause {
+                    Label("Trimming pause", systemImage: "forward.fill")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(.black.opacity(0.45)))
+                        .padding(.top, 10)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: engine.trimmingPause)
 
             Spacer(minLength: 24)
 
@@ -203,6 +239,13 @@ struct NowPlayingView: View {
                 Image(systemName: button.icon).font(.title3)
             }
             .accessibilityLabel("Add bookmark")
+        case .effects:
+            Button { showingEffects = true } label: {
+                let on = engine.effectiveEffects.boost || engine.effectiveEffects.trimLevel > 0
+                Image(systemName: button.icon).font(.title3)
+                    .foregroundStyle(on ? Color.auxRed : Color.white.opacity(0.85))
+            }
+            .accessibilityLabel("Effects")
         }
     }
 
@@ -221,6 +264,7 @@ struct NowPlayingView: View {
                 Button("Chapters", systemImage: "list.number") { showingChapters = true }
             }
             Button("Add Bookmark", systemImage: "bookmark") { startBookmark() }
+            Button("Effects", systemImage: "dial.medium") { showingEffects = true }
             Button("Mark as Played", systemImage: "checkmark.circle") { engine.markPlayed(episode) }
             if let link = URL(string: episode.link ?? episode.audioURL) {
                 ShareLink(item: link, subject: Text(episode.title)) { Label("Share Episode", systemImage: "square.and.arrow.up") }
@@ -385,6 +429,9 @@ private struct SleepTimerMenu: View {
                 ForEach([5, 10, 15, 30, 45, 60], id: \.self) { minutes in
                     Button(minutes == 60 ? "1 hour" : "\(minutes) minutes") { engine.setSleepTimer(minutes: minutes) }
                 }
+                if !engine.chapters.isEmpty {
+                    Button("End of chapter") { engine.setSleepTimer(.endOfChapter) }
+                }
                 Button("End of episode") { engine.setSleepTimer(.endOfEpisode) }
             }
         } label: {
@@ -399,6 +446,7 @@ private struct SleepTimerMenu: View {
         switch engine.sleepTimer {
         case .off: return "Off"
         case .endOfEpisode: return "Stops at end of episode"
+        case .endOfChapter: return "Stops at end of chapter"
         case .at(let date):
             let minutes = max(Int((date.timeIntervalSinceNow / 60).rounded(.up)), 1)
             return "Stops in \(minutes) min"
@@ -438,18 +486,38 @@ private struct ChaptersSheet: View {
 
     var body: some View {
         NavigationStack {
-            List(engine.chapters) { chapter in
-                Button {
-                    engine.seek(to: chapter.start)
-                    dismiss()
-                } label: {
-                    HStack {
-                        Text(chapter.title)
-                            .fontWeight(engine.currentChapter == chapter ? .bold : .regular)
-                            .foregroundStyle(engine.currentChapter == chapter ? Color.auxRed : .primary)
-                        Spacer()
-                        Text(formatClock(chapter.start)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            List {
+                Section {
+                    ForEach(engine.chapters) { chapter in
+                        let skipped = engine.current.map { engine.isSkipped(chapter, in: $0) } ?? false
+                        HStack(spacing: 12) {
+                            Button {
+                                if let episode = engine.current { engine.toggleSkip(chapter, in: episode) }
+                            } label: {
+                                Image(systemName: skipped ? "circle" : "checkmark.circle.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(skipped ? Color.secondary : Color.auxRed)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(skipped ? "Play this chapter" : "Skip this chapter")
+                            Button {
+                                engine.seek(to: chapter.start)
+                                dismiss()
+                            } label: {
+                                HStack {
+                                    Text(chapter.title)
+                                        .fontWeight(engine.currentChapter == chapter ? .bold : .regular)
+                                        .foregroundStyle(skipped ? Color.secondary : (engine.currentChapter == chapter ? Color.auxRed : Color.primary))
+                                        .strikethrough(skipped)
+                                    Spacer()
+                                    Text(formatClock(chapter.start)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                                }
+                            }
+                            .buttonStyle(.borderless)
+                        }
                     }
+                } footer: {
+                    Text("Tap a circle to skip that chapter in this episode. Chapters labeled as ads can be skipped everywhere in Settings > Playback.")
                 }
             }
             .navigationTitle("Chapters")
@@ -591,6 +659,70 @@ private struct TranscriptView: View {
             } catch {
                 self.error = "Couldn't load the transcript."
             }
+        }
+    }
+}
+
+// MARK: Video
+
+/// Draws the player's video. It lets go of the player in the background so audio keeps playing.
+private struct VideoSurface: UIViewRepresentable {
+    let player: AVPlayer
+
+    final class PlayerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+        var keptPlayer: AVPlayer?
+        private var tokens: [NSObjectProtocol] = []
+
+        func watchAppState() {
+            let center = NotificationCenter.default
+            tokens.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.playerLayer.player = nil }
+            })
+            tokens.append(center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.playerLayer.player = self?.keptPlayer }
+            })
+        }
+
+        deinit {
+            tokens.forEach { NotificationCenter.default.removeObserver($0) }
+        }
+    }
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        view.playerLayer.videoGravity = .resizeAspect
+        view.keptPlayer = player
+        view.playerLayer.player = player
+        view.watchAppState()
+        return view
+    }
+
+    func updateUIView(_ uiView: PlayerView, context: Context) {}
+
+    static func dismantleUIView(_ uiView: PlayerView, coordinator: ()) {
+        uiView.playerLayer.player = nil
+    }
+}
+
+private struct FullScreenVideo: View {
+    @Environment(\.dismiss) private var dismiss
+    let player: AVPlayer
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black.ignoresSafeArea()
+            VideoSurface(player: player).ignoresSafeArea()
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(12)
+                    .background(Circle().fill(.white.opacity(0.18)))
+            }
+            .padding()
+            .accessibilityLabel("Close video")
         }
     }
 }

@@ -45,6 +45,11 @@ final class Podcast {
     var archiveUnplayedDays: Int = -1
     var keepLatest: Int = 0
 
+    // Audio effects (0.7). When off, the app-wide effects apply.
+    var effectsOverride: Bool = false
+    var trimLevel: Int = 0
+    var volumeBoost: Bool = false
+
     @Relationship(deleteRule: .cascade, inverse: \Episode.podcast)
     var episodes: [Episode] = []
 
@@ -111,6 +116,8 @@ final class Episode {
     var bookFiles: String = ""
     var isArchived: Bool = false
     var archivedAt: Date?
+    /// Start times (whole seconds) of chapters to skip, comma separated.
+    var skippedChapters: String = ""
 
     var podcast: Podcast?
 

@@ -150,7 +150,7 @@ enum SwipeAction: String, CaseIterable, Identifiable {
 }
 
 enum PlayerButton: String, CaseIterable, Identifiable {
-    case speed, transcript, airplay, sleep, upNext, chapters, star, share, bookmark
+    case speed, transcript, airplay, sleep, upNext, chapters, star, share, bookmark, effects
     var id: Self { self }
     var label: String {
         switch self {
@@ -163,6 +163,7 @@ enum PlayerButton: String, CaseIterable, Identifiable {
         case .star: "Star"
         case .share: "Share"
         case .bookmark: "Bookmark"
+        case .effects: "Effects"
         }
     }
     var icon: String {
@@ -176,6 +177,7 @@ enum PlayerButton: String, CaseIterable, Identifiable {
         case .star: "star"
         case .share: "square.and.arrow.up"
         case .bookmark: "bookmark"
+        case .effects: "dial.medium"
         }
     }
     static let defaults: [PlayerButton] = [.speed, .transcript, .airplay, .sleep, .upNext]

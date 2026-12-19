@@ -283,6 +283,10 @@ struct ShowSettingsView: View {
         artworkItem = nil
     }
 
+    private func applyIfPlaying() {
+        if engine.current?.podcast?.feedURL == podcast.feedURL { engine.applyEffects() }
+    }
+
     private func removeCustomArtworkFile() {
         if let old = podcast.customArtworkFile {
             try? FileManager.default.removeItem(at: ArtworkFiles.directory.appendingPathComponent(old))
@@ -331,6 +335,34 @@ struct ShowSettingsView: View {
                     Text(podcast.customSpeed == nil
                          ? "This show plays at your usual speed (\(formatSpeed(engine.globalRate)))."
                          : "Changing speed in the player while this show is playing updates this setting.")
+                }
+
+                Section {
+                    Toggle("Own Effects", isOn: Binding(get: { podcast.effectsOverride }, set: { on in
+                        if on {
+                            podcast.trimLevel = PlaybackSettings.trimLevel
+                            podcast.volumeBoost = PlaybackSettings.volumeBoost
+                        }
+                        podcast.effectsOverride = on
+                        applyIfPlaying()
+                    }))
+                    if podcast.effectsOverride {
+                        Picker("Trim Silence", selection: Binding(get: { podcast.trimLevel }, set: {
+                            podcast.trimLevel = $0
+                            applyIfPlaying()
+                        })) {
+                            ForEach(0..<4) { Text(PlaybackSettings.trimLabels[$0]).tag($0) }
+                        }
+                        Toggle("Volume Boost", isOn: Binding(get: { podcast.volumeBoost }, set: {
+                            podcast.volumeBoost = $0
+                            applyIfPlaying()
+                        }))
+                    }
+                } header: {
+                    Text("Effects")
+                } footer: {
+                    Text(podcast.effectsOverride ? "Trim silence and volume boost just for this one."
+                         : "Uses the effects from Settings > Playback.")
                 }
 
                 if !podcast.isAudiobook {
