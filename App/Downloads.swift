@@ -14,8 +14,12 @@ final class DownloadManager {
     @ObservationIgnored private var tasks: [String: URLSessionDownloadTask] = [:]
     @ObservationIgnored private var observations: [String: NSKeyValueObservation] = [:]
 
+    /// The app's one download manager, for library upkeep after a refresh.
+    static weak var current: DownloadManager?
+
     init(context: ModelContext) {
         self.context = context
+        Self.current = self
     }
 
     func isDownloading(_ episode: Episode) -> Bool {

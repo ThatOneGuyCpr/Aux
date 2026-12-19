@@ -106,6 +106,30 @@ struct LibraryBackup: Codable {
         var sortIndex: Int?
         // Added with likes.
         var rating: Int?
+        // Added in 0.6.
+        var autoDownload: Bool?
+        var archiveOverride: Bool?
+        var archivePlayedDays: Int?
+        var archiveUnplayedDays: Int?
+        var keepLatest: Int?
+    }
+
+    struct PlaylistBackup: Codable {
+        var name: String
+        var icon: String
+        var isSmart: Bool
+        var sortIndex: Int
+        var episodeKeys: [String]
+        var rulesJSON: String
+    }
+
+    struct BookmarkBackup: Codable {
+        var episodeKey: String
+        var time: Double
+        var note: String
+        var createdAt: Date
+        var episodeTitle: String
+        var showTitle: String
     }
 
     struct EpisodeState: Codable {
@@ -117,6 +141,7 @@ struct LibraryBackup: Codable {
         var lastPlayedAt: Date?
         var queueOrder: Int?
         var isStarred: Bool?
+        var isArchived: Bool?
     }
 
     var app = "Aux"
@@ -125,6 +150,8 @@ struct LibraryBackup: Codable {
     var playbackRate: Float
     var shows: [Show]
     var episodes: [EpisodeState]
+    var playlists: [PlaylistBackup]?
+    var bookmarks: [BookmarkBackup]?
 
     static func decode(_ data: Data) -> LibraryBackup? {
         let decoder = JSONDecoder()
@@ -164,7 +191,7 @@ final class LibraryTransfer {
     func backupData(context: ModelContext, rate: Float) -> Data? {
         let podcasts = (try? context.fetch(FetchDescriptor<Podcast>())) ?? []
         let touched = (try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate {
-            $0.isPlayed || $0.position > 1 || $0.lastPlayedAt != nil || $0.queueOrder != nil || $0.isStarred
+            $0.isPlayed || $0.position > 1 || $0.lastPlayedAt != nil || $0.queueOrder != nil || $0.isStarred || $0.isArchived
         }))) ?? []
 
         let neededFeeds = Set(touched.map(\.feedURL))
@@ -175,13 +202,25 @@ final class LibraryTransfer {
                                       customSpeed: $0.customSpeed, skipIntro: $0.skipIntro, skipOutro: $0.skipOutro,
                                       oldestFirst: $0.oldestFirst, hidePlayed: $0.hidePlayed,
                                       customTitle: $0.customTitle, customTintHex: $0.customTintHex, sortIndex: $0.sortIndex,
-                                      rating: $0.rating) }
+                                      rating: $0.rating, autoDownload: $0.autoDownload, archiveOverride: $0.archiveOverride,
+                                      archivePlayedDays: $0.archivePlayedDays, archiveUnplayedDays: $0.archiveUnplayedDays,
+                                      keepLatest: $0.keepLatest) }
         let states = touched.filter { !$0.isBook }.map {
             LibraryBackup.EpisodeState(feedURL: $0.feedURL, guid: $0.guid, position: $0.position, isPlayed: $0.isPlayed,
                                        isNew: $0.isNew, lastPlayedAt: $0.lastPlayedAt, queueOrder: $0.queueOrder,
-                                       isStarred: $0.isStarred)
+                                       isStarred: $0.isStarred, isArchived: $0.isArchived)
         }
-        let backup = LibraryBackup(created: .now, playbackRate: rate, shows: shows, episodes: states)
+        var backup = LibraryBackup(created: .now, playbackRate: rate, shows: shows, episodes: states)
+        let lists = (try? context.fetch(FetchDescriptor<Playlist>())) ?? []
+        backup.playlists = lists.map {
+            LibraryBackup.PlaylistBackup(name: $0.name, icon: $0.icon, isSmart: $0.isSmart, sortIndex: $0.sortIndex,
+                                         episodeKeys: $0.episodeKeys, rulesJSON: $0.rulesJSON)
+        }
+        let marks = (try? context.fetch(FetchDescriptor<Bookmark>())) ?? []
+        backup.bookmarks = marks.filter { !$0.episodeKey.hasPrefix("aux-book://") }.map {
+            LibraryBackup.BookmarkBackup(episodeKey: $0.episodeKey, time: $0.time, note: $0.note, createdAt: $0.createdAt,
+                                         episodeTitle: $0.episodeTitle, showTitle: $0.showTitle)
+        }
 
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -365,6 +404,10 @@ final class LibraryTransfer {
                 episode.isStarred = true
                 episode.starredAt = .now
             }
+            if state.isArchived == true, !episode.isArchived, episode.queueOrder == nil {
+                episode.isArchived = true
+                episode.archivedAt = .now
+            }
             restored += 1
         }
         for show in backup.shows {
@@ -379,6 +422,32 @@ final class LibraryTransfer {
             if let tint = show.customTintHex { podcast.customTintHex = tint }
             if let index = show.sortIndex { podcast.sortIndex = index }
             if let rating = show.rating { podcast.rating = rating }
+            if let auto = show.autoDownload { podcast.autoDownload = auto }
+            if let override = show.archiveOverride { podcast.archiveOverride = override }
+            if let days = show.archivePlayedDays { podcast.archivePlayedDays = days }
+            if let days = show.archiveUnplayedDays { podcast.archiveUnplayedDays = days }
+            if let keep = show.keepLatest { podcast.keepLatest = keep }
+        }
+        // Playlists and bookmarks: add what isn't already here, matched by name and by spot.
+        let existingLists = (try? context.fetch(FetchDescriptor<Playlist>())) ?? []
+        for saved in backup.playlists ?? [] where !existingLists.contains(where: { $0.name == saved.name }) {
+            let list = Playlist(name: saved.name, isSmart: saved.isSmart)
+            list.icon = saved.icon
+            list.sortIndex = saved.sortIndex
+            list.episodeKeys = saved.episodeKeys
+            list.rulesJSON = saved.rulesJSON
+            context.insert(list)
+        }
+        let existingMarks = (try? context.fetch(FetchDescriptor<Bookmark>())) ?? []
+        for saved in backup.bookmarks ?? [] where !existingMarks.contains(where: {
+            $0.episodeKey == saved.episodeKey && abs($0.time - saved.time) < 1
+        }) {
+            let mark = Bookmark(episodeKey: saved.episodeKey, time: saved.time)
+            mark.note = saved.note
+            mark.createdAt = saved.createdAt
+            mark.episodeTitle = saved.episodeTitle
+            mark.showTitle = saved.showTitle
+            context.insert(mark)
         }
         try? context.save()
         if backup.playbackRate > 0 { engine.setGlobalRate(backup.playbackRate) }

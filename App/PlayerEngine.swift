@@ -247,6 +247,7 @@ final class PlayerEngine {
             episode.lastPlayedAt = .now
             episode.isNew = false
             episode.queueOrder = nil
+            if episode.isArchived { Library.unarchive(episode) }
         }
 
         let artworkURL = episode.artwork
@@ -389,6 +390,47 @@ final class PlayerEngine {
 
     func clearQueue() {
         for episode in queue() { episode.queueOrder = nil }
+    }
+
+    /// Plays the first episode and lines up the rest, either replacing Up Next or after it.
+    func playAll(_ episodes: [Episode], replacingQueue: Bool) {
+        guard let first = episodes.first else { return }
+        if replacingQueue { clearQueue() }
+        var order = (replacingQueue ? 0 : queue().last?.queueOrder) ?? 0
+        for episode in episodes.dropFirst() where !isCurrent(episode) && episode.key != first.key {
+            order += 1
+            episode.queueOrder = order
+        }
+        play(first)
+    }
+
+    /// Smart shuffle: unplayed episodes only, each once, in random order.
+    func shuffle(_ episodes: [Episode]) {
+        let pool = episodes.filter { !$0.isPlayed }.shuffled()
+        playAll(pool.isEmpty ? episodes.shuffled() : pool, replacingQueue: true)
+    }
+
+    // MARK: Bookmarks
+
+    @discardableResult
+    func addBookmark(note: String, at time: Double? = nil) -> Bookmark? {
+        guard let current else { return nil }
+        let mark = Bookmark(episodeKey: current.key, time: time ?? currentTime)
+        mark.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        mark.episodeTitle = current.title
+        mark.showTitle = current.showTitle
+        context.insert(mark)
+        try? context.save()
+        return mark
+    }
+
+    /// Opens a bookmark: loads its episode if needed and jumps to the spot.
+    func open(_ bookmark: Bookmark) {
+        let key = bookmark.episodeKey
+        var descriptor = FetchDescriptor<Episode>(predicate: #Predicate { $0.key == key })
+        descriptor.fetchLimit = 1
+        guard let episode = try? context.fetch(descriptor).first else { return }
+        play(episode, at: bookmark.time)
     }
 
     // MARK: Audio session

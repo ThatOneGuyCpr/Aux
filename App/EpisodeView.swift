@@ -78,6 +78,8 @@ struct EpisodeView: View {
                     DownloadButton(episode: episode)
                 }
 
+                EpisodeBookmarks(episode: episode)
+
                 Divider()
 
                 if notes.characters.isEmpty {

@@ -262,6 +262,7 @@ struct SearchView: View {
 
     @State private var query = ""
     @State private var results: [StoreShow] = []
+    @State private var episodeMatches: [Episode] = []
     @State private var searching = false
     @State private var error: String?
     @State private var addingFeed = false
@@ -311,6 +312,13 @@ struct SearchView: View {
                     }
                 }
             }
+            if !episodeMatches.isEmpty {
+                Section("Episodes in Your Library") {
+                    ForEach(episodeMatches) { episode in
+                        EpisodeRow(episode: episode, showsPodcast: true)
+                    }
+                }
+            }
             if !results.isEmpty {
                 Section("Shows") {
                     ForEach(results) { show in
@@ -328,9 +336,9 @@ struct SearchView: View {
                                        description: Text("Find shows by name, or paste an RSS link to add it."))
             } else if searching && results.isEmpty {
                 ProgressView()
-            } else if let error, results.isEmpty, localMatches.isEmpty, !looksLikeFeed {
+            } else if let error, results.isEmpty, localMatches.isEmpty, episodeMatches.isEmpty, !looksLikeFeed {
                 ContentUnavailableView("Search Failed", systemImage: "wifi.exclamationmark", description: Text(error))
-            } else if !searching, results.isEmpty, localMatches.isEmpty, !looksLikeFeed {
+            } else if !searching, results.isEmpty, localMatches.isEmpty, episodeMatches.isEmpty, !looksLikeFeed {
                 ContentUnavailableView.search(text: trimmed)
             }
         }
@@ -341,12 +349,14 @@ struct SearchView: View {
             addError = nil
             guard !trimmed.isEmpty, !looksLikeFeed else {
                 results = []
+                episodeMatches = []
                 searching = false
                 return
             }
             searching = true
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
+            episodeMatches = searchLibrary(trimmed)
             do {
                 let found = try await StoreAPI.search(trimmed)
                 guard !Task.isCancelled else { return }
@@ -357,6 +367,18 @@ struct SearchView: View {
             }
             searching = false
         }
+    }
+
+    /// Episode titles and show notes across followed shows, books and anything you've played.
+    private func searchLibrary(_ text: String) -> [Episode] {
+        guard text.count >= 2 else { return [] }
+        var descriptor = FetchDescriptor<Episode>(
+            predicate: #Predicate { $0.title.localizedStandardContains(text) || $0.summary.localizedStandardContains(text) },
+            sortBy: [SortDescriptor(\.pubDate, order: .reverse)])
+        descriptor.fetchLimit = 80
+        let found = (try? context.fetch(descriptor)) ?? []
+        return Array(found.filter { $0.podcast?.isSubscribed == true || $0.podcast?.isAudiobook == true || $0.lastPlayedAt != nil }
+            .prefix(25))
     }
 
     private func addFeed() {

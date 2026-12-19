@@ -158,6 +158,9 @@ enum FeedService {
         }
         try? context.save()
         UserDefaults.standard.set(Date(), forKey: lastRefreshKey)
+        if let downloads = DownloadManager.current {
+            Library.maintain(context: context, downloads: downloads, playingKey: nil)
+        }
     }
 
     /// Refreshes on app open, at most every 15 minutes.

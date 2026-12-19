@@ -8,49 +8,94 @@ enum NewFilter: String, CaseIterable, Identifiable {
     case upNext = "Up next"
     case starred = "Starred"
     case history = "History"
+    case bookmarks = "Bookmarks"
 
     var id: Self { self }
 }
 
 struct NewView: View {
     @Environment(\.modelContext) private var context
-    @State private var filter: NewFilter = .new
+    @Query(sort: \Playlist.sortIndex) private var playlists: [Playlist]
+    /// A built-in filter's name, or "pl:" plus a playlist's id.
+    @State private var selection = NewFilter.new.rawValue
+    @State private var creating = false
+
+    private var selectedPlaylist: Playlist? {
+        guard selection.hasPrefix("pl:") else { return nil }
+        let id = String(selection.dropFirst(3))
+        return playlists.first { $0.id == id }
+    }
 
     var body: some View {
         Group {
-            switch filter {
-            case .new: EpisodeFeed(filter: .new, chips: chips)
-            case .unplayed: EpisodeFeed(filter: .unplayed, chips: chips)
-            case .downloaded: EpisodeFeed(filter: .downloaded, chips: chips)
-            case .starred: EpisodeFeed(filter: .starred, chips: chips)
-            case .history: EpisodeFeed(filter: .history, chips: chips)
-            case .upNext: UpNextList(chips: chips)
+            if let playlist = selectedPlaylist {
+                PlaylistFeed(playlist: playlist, chips: chips)
+                    .id(playlist.id)
+            } else {
+                switch NewFilter(rawValue: selection) ?? .new {
+                case .new: EpisodeFeed(filter: .new, chips: chips)
+                case .unplayed: EpisodeFeed(filter: .unplayed, chips: chips)
+                case .downloaded: EpisodeFeed(filter: .downloaded, chips: chips)
+                case .starred: EpisodeFeed(filter: .starred, chips: chips)
+                case .history: EpisodeFeed(filter: .history, chips: chips)
+                case .upNext: UpNextList(chips: chips)
+                case .bookmarks: BookmarksList(chips: chips)
+                }
             }
         }
-        .navigationTitle("New")
+        .navigationTitle(selectedPlaylist?.name ?? "New")
         .refreshable { await FeedService.refreshAll(context: context) }
+        .sheet(isPresented: $creating) {
+            PlaylistEditor(playlist: nil) { created in selection = "pl:" + created.id }
+        }
+        .onChange(of: playlists.map(\.id)) { _, ids in
+            if selection.hasPrefix("pl:"), !ids.contains(String(selection.dropFirst(3))) { selection = NewFilter.new.rawValue }
+        }
     }
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(NewFilter.allCases) { option in
-                    Button(option.rawValue) {
-                        withAnimation(.snappy) { filter = option }
-                    }
-                    .font(.subheadline.weight(filter == option ? .bold : .semibold))
-                    .padding(.horizontal, 14)
-                    .frame(height: 34)
-                    .background(Capsule().fill(filter == option ? Color.primary : Color.primary.opacity(0.12)))
-                    .foregroundStyle(filter == option ? Color.auxBackground : Color.primary)
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(filter == option ? .isSelected : [])
+                    chip(option.rawValue, id: option.rawValue, icon: nil)
                 }
+                ForEach(playlists) { playlist in
+                    chip(playlist.name, id: "pl:" + playlist.id, icon: playlist.icon)
+                }
+                Button {
+                    creating = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.subheadline.weight(.bold))
+                        .frame(width: 34, height: 34)
+                        .background(Circle().strokeBorder(Color.primary.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("New playlist")
             }
         }
         .listRowInsets(EdgeInsets(top: 4, leading: 18, bottom: 8, trailing: 18))
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
+    }
+
+    private func chip(_ title: String, id: String, icon: String?) -> some View {
+        let on = selection == id
+        return Button {
+            withAnimation(.snappy) { selection = id }
+        } label: {
+            HStack(spacing: 5) {
+                if let icon { Image(systemName: icon).font(.caption.weight(.bold)) }
+                Text(title).lineLimit(1)
+            }
+        }
+        .font(.subheadline.weight(on ? .bold : .semibold))
+        .padding(.horizontal, 14)
+        .frame(height: 34)
+        .background(Capsule().fill(on ? Color.primary : Color.primary.opacity(0.12)))
+        .foregroundStyle(on ? Color.auxBackground : Color.primary)
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -66,10 +111,10 @@ private struct EpisodeFeed<Chips: View>: View {
         self.chips = chips
         switch filter {
         case .new:
-            _episodes = Query(filter: #Predicate<Episode> { $0.isNew && !$0.isPlayed }, sort: \Episode.pubDate, order: .reverse)
+            _episodes = Query(filter: #Predicate<Episode> { $0.isNew && !$0.isPlayed && !$0.isArchived }, sort: \Episode.pubDate, order: .reverse)
         case .unplayed:
             let cutoff = Calendar.current.date(byAdding: .day, value: -45, to: .now) ?? .distantPast
-            _episodes = Query(filter: #Predicate<Episode> { !$0.isPlayed && $0.pubDate > cutoff }, sort: \Episode.pubDate, order: .reverse)
+            _episodes = Query(filter: #Predicate<Episode> { !$0.isPlayed && !$0.isArchived && $0.pubDate > cutoff }, sort: \Episode.pubDate, order: .reverse)
         case .starred:
             _episodes = Query(filter: #Predicate<Episode> { $0.isStarred }, sort: \Episode.pubDate, order: .reverse)
         case .history:

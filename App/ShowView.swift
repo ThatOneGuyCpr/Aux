@@ -20,9 +20,13 @@ struct ShowView: View {
         podcast.customTintHex.map { Color(hex: $0) } ?? artworkTint
     }
 
+    @State private var showArchived = false
+
+    private var archivedCount: Int { episodes.reduce(0) { $0 + ($1.isArchived ? 1 : 0) } }
+
     private var visibleEpisodes: [Episode] {
         let ordered = podcast.oldestFirst ? Array(episodes.reversed()) : episodes
-        return podcast.hidePlayed ? ordered.filter { !$0.isPlayed } : ordered
+        return ordered.filter { (showArchived || !$0.isArchived) && (!podcast.hidePlayed || !$0.isPlayed) }
     }
 
     init(podcast: Podcast) {
@@ -48,6 +52,9 @@ struct ShowView: View {
                         Text("Oldest First").tag(true)
                     }
                     Toggle("Hide Played", isOn: Binding(get: { podcast.hidePlayed }, set: { podcast.hidePlayed = $0 }))
+                    if archivedCount > 0 {
+                        Toggle("Show Archived (\(archivedCount))", isOn: $showArchived)
+                    }
                 } label: {
                     HStack(spacing: 4) {
                         Text(podcast.oldestFirst ? "Oldest first" : "Newest first")
@@ -365,6 +372,33 @@ struct ShowSettingsView: View {
                 }
 
                 if !podcast.isAudiobook {
+                    Section {
+                        Toggle("Auto-Download New Episodes", isOn: Binding(get: { podcast.autoDownload }, set: { podcast.autoDownload = $0 }))
+                    } header: {
+                        Text("Downloads")
+                    } footer: {
+                        Text("Downloads the newest \(LibrarySettings.perShow) unplayed episodes when Aux opens\(LibrarySettings.wifiOnly ? " on Wi-Fi" : ""). Change how many in Settings > Library.")
+                    }
+
+                    Section {
+                        Toggle("Use Own Archive Rules", isOn: Binding(get: { podcast.archiveOverride }, set: { podcast.archiveOverride = $0 }))
+                        if podcast.archiveOverride {
+                            Picker("Archive Played", selection: Binding(get: { podcast.archivePlayedDays }, set: { podcast.archivePlayedDays = $0 })) {
+                                ForEach(LibrarySettings.archiveChoices, id: \.self) { Text(LibrarySettings.dayLabel($0)).tag($0) }
+                            }
+                            Picker("Archive Unplayed", selection: Binding(get: { podcast.archiveUnplayedDays }, set: { podcast.archiveUnplayedDays = $0 })) {
+                                ForEach(LibrarySettings.unplayedChoices, id: \.self) { Text(LibrarySettings.dayLabel($0)).tag($0) }
+                            }
+                        }
+                        Picker("Keep Latest", selection: Binding(get: { podcast.keepLatest }, set: { podcast.keepLatest = $0 })) {
+                            ForEach(LibrarySettings.keepChoices, id: \.self) { Text($0 == 0 ? "All Episodes" : "\($0) Episodes").tag($0) }
+                        }
+                    } header: {
+                        Text("Archive")
+                    } footer: {
+                        Text("Archived episodes hide from this show and from New, and lose their download. Starred, queued and half-played episodes are never archived. Unarchive any time from the episode's menu.")
+                    }
+
                     Section("Episodes") {
                         Picker("Order", selection: Binding(get: { podcast.oldestFirst }, set: { podcast.oldestFirst = $0 })) {
                             Text("Newest First").tag(false)

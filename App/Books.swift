@@ -441,6 +441,13 @@ struct BookView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
 
+            if let episode {
+                EpisodeBookmarks(episode: episode)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 18, bottom: 12, trailing: 18))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+
             if !chapters.isEmpty, let episode {
                 Section {
                     ForEach(chapters) { chapter in

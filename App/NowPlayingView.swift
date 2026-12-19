@@ -11,6 +11,9 @@ struct NowPlayingView: View {
     @State private var showingTranscript = false
     @State private var showingQueue = false
     @State private var showingChapters = false
+    @State private var addingBookmark = false
+    @State private var bookmarkTime: Double = 0
+    @State private var bookmarkNote = ""
     @AppStorage(PlayerEngine.skipBackKey) private var skipBack = 15
     @AppStorage(PlayerEngine.skipForwardKey) private var skipForward = 30
 
@@ -34,6 +37,11 @@ struct NowPlayingView: View {
         }
         .sheet(isPresented: $showingQueue) { UpNextSheet() }
         .sheet(isPresented: $showingChapters) { ChaptersSheet() }
+        .alert("Bookmark at \(formatClock(bookmarkTime))", isPresented: $addingBookmark) {
+            TextField("Note (optional)", text: $bookmarkNote)
+            Button("Save") { engine.addBookmark(note: bookmarkNote, at: bookmarkTime) }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 
     private func content(_ episode: Episode) -> some View {
@@ -190,7 +198,18 @@ struct NowPlayingView: View {
                 }
                 .accessibilityLabel("Share episode")
             }
+        case .bookmark:
+            Button { startBookmark() } label: {
+                Image(systemName: button.icon).font(.title3)
+            }
+            .accessibilityLabel("Add bookmark")
         }
+    }
+
+    private func startBookmark() {
+        bookmarkTime = engine.currentTime
+        bookmarkNote = ""
+        addingBookmark = true
     }
 
     private func moreMenu(_ episode: Episode) -> some View {
@@ -201,6 +220,7 @@ struct NowPlayingView: View {
             if !engine.chapters.isEmpty {
                 Button("Chapters", systemImage: "list.number") { showingChapters = true }
             }
+            Button("Add Bookmark", systemImage: "bookmark") { startBookmark() }
             Button("Mark as Played", systemImage: "checkmark.circle") { engine.markPlayed(episode) }
             if let link = URL(string: episode.link ?? episode.audioURL) {
                 ShareLink(item: link, subject: Text(episode.title)) { Label("Share Episode", systemImage: "square.and.arrow.up") }

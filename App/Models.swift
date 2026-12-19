@@ -37,6 +37,14 @@ final class Podcast {
     var rating: Int = 0
     var isAudiobook: Bool = false
 
+    // Library rules (0.6)
+    var autoDownload: Bool = false
+    /// When off, the app-wide archive settings apply.
+    var archiveOverride: Bool = false
+    var archivePlayedDays: Int = -1
+    var archiveUnplayedDays: Int = -1
+    var keepLatest: Int = 0
+
     @Relationship(deleteRule: .cascade, inverse: \Episode.podcast)
     var episodes: [Episode] = []
 
@@ -101,11 +109,97 @@ final class Episode {
     var notesHTML: String = ""
     /// Audiobooks: the book's audio files, relative to the Books folder, one per line.
     var bookFiles: String = ""
+    var isArchived: Bool = false
+    var archivedAt: Date?
 
     var podcast: Podcast?
 
     init(key: String) {
         self.key = key
+    }
+}
+
+@Model
+final class Playlist {
+    @Attribute(.unique) var id: String
+    var name: String = ""
+    var icon: String = "music.note.list"
+    var colorHex: Int = 0xFA2D48
+    var isSmart: Bool = false
+    var createdAt: Date = Date()
+    var sortIndex: Int = 0
+    /// Manual playlists: episode keys in play order.
+    var episodeKeys: [String] = []
+    /// Smart playlists: the rules, as JSON.
+    var rulesJSON: String = ""
+
+    init(name: String, isSmart: Bool) {
+        id = UUID().uuidString
+        self.name = name
+        self.isSmart = isSmart
+    }
+
+    var rules: PlaylistRules {
+        get {
+            guard let data = rulesJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode(PlaylistRules.self, from: data) else {
+                return PlaylistRules()
+            }
+            return decoded
+        }
+        set {
+            if let data = try? JSONEncoder().encode(newValue) { rulesJSON = String(decoding: data, as: UTF8.self) }
+        }
+    }
+}
+
+struct PlaylistRules: Codable, Equatable {
+    enum Status: String, Codable, CaseIterable, Identifiable {
+        case unplayed, inProgress, played, any
+        var id: Self { self }
+        var label: String {
+            switch self {
+            case .unplayed: "Unplayed"
+            case .inProgress: "In Progress"
+            case .played: "Played"
+            case .any: "Any"
+            }
+        }
+    }
+
+    enum Sort: String, Codable, CaseIterable, Identifiable {
+        case newest, oldest, shortest, longest
+        var id: Self { self }
+        var label: String { rawValue.capitalized + " First" }
+    }
+
+    /// Empty means every followed show.
+    var feedURLs: [String] = []
+    var status: Status = .unplayed
+    var downloadedOnly = false
+    var starredOnly = false
+    /// 0 means any time.
+    var releasedWithinDays = 0
+    var minMinutes = 0
+    /// 0 means no limit.
+    var maxMinutes = 0
+    var sort: Sort = .newest
+    var limit = 100
+}
+
+@Model
+final class Bookmark {
+    @Attribute(.unique) var id: String
+    var episodeKey: String = ""
+    var time: Double = 0
+    var note: String = ""
+    var createdAt: Date = Date()
+    var episodeTitle: String = ""
+    var showTitle: String = ""
+
+    init(episodeKey: String, time: Double) {
+        id = UUID().uuidString
+        self.episodeKey = episodeKey
+        self.time = time
     }
 }
 

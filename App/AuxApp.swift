@@ -11,9 +11,10 @@ struct AuxApp: App {
 
     init() {
         URLCache.shared = URLCache(memoryCapacity: 32_000_000, diskCapacity: 300_000_000)
+        NetworkStatus.shared.start()
         let container: ModelContainer
         do {
-            container = try ModelContainer(for: Podcast.self, Episode.self)
+            container = try ModelContainer(for: Podcast.self, Episode.self, Playlist.self, Bookmark.self)
         } catch {
             fatalError("Couldn't open the library: \(error)")
         }
@@ -114,6 +115,7 @@ struct RootView: View {
     @Environment(PlayerEngine.self) private var engine
     @Environment(Router.self) private var router
     @Environment(LibraryTransfer.self) private var transfer
+    @Environment(DownloadManager.self) private var downloads
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Namespace private var playerNamespace
@@ -157,6 +159,9 @@ struct RootView: View {
             FeedService.likeFollowedShowsOnce(context: context)
             FeedService.cleanUpPreviews(context: context, keeping: engine.current?.feedURL)
             await FeedService.refreshIfStale(context: context)
+            // Give the network monitor a moment to report Wi-Fi before auto-downloads check it.
+            try? await Task.sleep(for: .seconds(1))
+            Library.maintain(context: context, downloads: downloads, playingKey: engine.current?.key)
             transfer.autoBackupIfDue(context: context, rate: engine.globalRate)
         }
         .onChange(of: scenePhase) { _, phase in
@@ -164,6 +169,7 @@ struct RootView: View {
             case .active:
                 Task {
                     await FeedService.refreshIfStale(context: context)
+                    Library.maintain(context: context, downloads: downloads, playingKey: engine.current?.key)
                     transfer.autoBackupIfDue(context: context, rate: engine.globalRate)
                 }
             case .background:

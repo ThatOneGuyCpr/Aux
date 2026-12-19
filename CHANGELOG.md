@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0
+
+Library.
+
+- Playlists (#15, #16): make one with the + chip in the New tab. Smart playlists fill themselves from rules (shows, unplayed or in progress, downloaded, starred, how recent, length, order, limit). Manual playlists take episodes from any episode's Add to Playlist menu and can be reordered
+- Play All and smart Shuffle (#25) on every playlist. Shuffle skips played episodes and plays each once
+- Archive (#17): archive any episode from its menu or a swipe. Settings > Library sets when played and unplayed episodes archive on their own; each show can set its own rules and keep only its latest few. Starred, queued and half-played episodes are never archived
+- Auto-download (#18): turn it on per show in Show Settings. Choose how many of the newest episodes, Wi-Fi only, and whether to download Up Next
+- Download cleanup (#19): delete played downloads after a set time, and cap total storage
+- Bookmarks (#21): save a moment with a note from Now Playing (••• menu, or add a Bookmark button). They show on the episode or book page and under New > Bookmarks
+- Library search (#23): the Search tab now finds episodes in your library by title or show notes
+- Archive and Bookmark are new swipe action and player button options
+- Backups now include playlists, bookmarks, archived episodes and each show's download and archive settings
+
 ## 0.5.1
 
 - Like and dislike shows: thumbs up and down on every show page and in a show's long-press menu. Following a show likes it; unfollowing removes the like without turning it into a dislike. Shows you've followed already count as liked. Ratings are saved in backups and will feed For You

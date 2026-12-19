@@ -406,8 +406,13 @@ struct SettingsView: View {
                     } label: {
                         Label("Appearance", systemImage: "paintbrush")
                     }
+                    NavigationLink {
+                        LibrarySettingsView()
+                    } label: {
+                        Label("Library", systemImage: "books.vertical")
+                    }
                 } footer: {
-                    Text("Themes, accent color, fonts, layouts, swipe actions, player buttons, tabs and app icons.")
+                    Text("Appearance has themes, layouts and controls. Library has auto-download, download cleanup and archive rules.")
                 }
 
                 Section {

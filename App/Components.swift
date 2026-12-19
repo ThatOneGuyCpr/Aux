@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// The play pill used on every episode row: duration, time left, or played.
@@ -104,6 +105,7 @@ struct EpisodeActions: View {
     @Environment(PlayerEngine.self) private var engine
     @Environment(DownloadManager.self) private var downloads
     @Environment(Router.self) private var router
+    @Query(filter: #Predicate<Playlist> { !$0.isSmart }, sort: \Playlist.sortIndex) private var manualPlaylists: [Playlist]
     let episode: Episode
     var showGoToShow = false
 
@@ -123,6 +125,26 @@ struct EpisodeActions: View {
         Divider()
         Button(episode.isStarred ? "Unstar" : "Star", systemImage: episode.isStarred ? "star.slash" : "star") {
             engine.toggleStar(episode)
+        }
+        Menu("Add to Playlist", systemImage: "music.note.list") {
+            if manualPlaylists.isEmpty {
+                Text("Make a playlist in the New tab first")
+            }
+            ForEach(manualPlaylists) { playlist in
+                let inIt = playlist.episodeKeys.contains(episode.key)
+                Button(playlist.name, systemImage: inIt ? "checkmark" : playlist.icon) {
+                    if inIt {
+                        playlist.episodeKeys.removeAll { $0 == episode.key }
+                    } else {
+                        playlist.episodeKeys.append(episode.key)
+                    }
+                }
+            }
+        }
+        if !episode.isBook {
+            Button(episode.isArchived ? "Unarchive" : "Archive", systemImage: episode.isArchived ? "tray.and.arrow.up" : "archivebox") {
+                episode.isArchived ? Library.unarchive(episode) : Library.archive(episode)
+            }
         }
         if episode.isPlayed {
             Button("Mark as Unplayed", systemImage: "circle") { engine.markUnplayed(episode) }
@@ -285,6 +307,13 @@ private struct EpisodeSwipeActions: ViewModifier {
                 Button("Remove", systemImage: "trash") { downloads.remove(episode) }.tint(.gray)
             } else if !downloads.isDownloading(episode) {
                 Button("Download", systemImage: "arrow.down.circle") { downloads.download(episode) }.tint(.blue)
+            }
+        case .archive:
+            if !episode.isBook {
+                Button(episode.isArchived ? "Unarchive" : "Archive", systemImage: episode.isArchived ? "tray.and.arrow.up" : "archivebox") {
+                    episode.isArchived ? Library.unarchive(episode) : Library.archive(episode)
+                }
+                .tint(.indigo)
             }
         }
     }
