@@ -1,0 +1,95 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -Ei "ios" || true
+
+      - name: Read version
+        id: ver
+        run: |
+          V=$(grep -m1 'MARKETING_VERSION' project.yml | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Version::$V"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build app
+        run: |
+          set -o pipefail
+          xcodebuild -project Aux.xcodeproj -target Aux \
+            -configuration Release -sdk iphoneos \
+            SYMROOT="$PWD/build" \
+            MARKETING_VERSION="${{ steps.ver.outputs.version }}" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee ios.log | grep -E "error:|warning: .*\.swift|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Release-iphoneos/Aux.app
+
+      - name: Package IPA
+        run: |
+          set -e
+          mkdir -p out stage/Payload
+          cp -R build/Release-iphoneos/Aux.app stage/Payload/
+          codesign -f -s - stage/Payload/Aux.app
+          (cd stage && zip -qry ../out/Aux.ipa Payload)
+          ls -la out
+
+      - name: Report build contents
+        if: always()
+        run: |
+          echo "::notice title=Toolchain::$(xcodebuild -version | tr '\n' ' ')"
+          if [ -f ios.log ]; then
+            grep -E "error:" ios.log | sort -u | head -25 | while IFS= read -r line; do echo "::error title=ios.log::$line"; done
+          fi
+          if [ -d stage/Payload/Aux.app ]; then
+            MODES=$(/usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" stage/Payload/Aux.app/Info.plist 2>/dev/null | tr -d '\n' | tr -s ' ')
+            echo "::notice title=Background modes::${MODES:-none}"
+            echo "::notice title=Size::$(ls -la out | awk 'NR>1{print $5, $9}' | tr '\n' ' ')"
+          fi
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then TAG="v$VERSION-build.$GITHUB_RUN_NUMBER"; fi
+          NOTES=$(awk -v v="$VERSION" 'index($0, "## " v) == 1 {f=1; next} /^## / && f {exit} f' CHANGELOG.md)
+          printf '%s\n\nInstall Aux.ipa in LiveContainer.\n' "$NOTES" > notes.md
+          gh release create "$TAG" out/Aux.ipa \
+            --title "Aux $VERSION" \
+            --notes-file notes.md \
+            --latest
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aux-IPA
+          path: out/*.ipa
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: "*.log"
+          if-no-files-found: ignore

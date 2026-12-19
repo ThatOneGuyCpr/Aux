@@ -1,0 +1,7 @@
+*.xcodeproj/
+build/
+out/
+stage/
+DerivedData/
+.DS_Store
+xcuserdata/
