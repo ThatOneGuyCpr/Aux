@@ -25,7 +25,7 @@ struct BrowseView: View {
                         Button("Try Again") { Task { await load() } }
                     }
                 } else {
-                    RoundedRectangle(cornerRadius: 18).fill(.white.opacity(0.06))
+                    RoundedRectangle(cornerRadius: 18).fill(Color.auxSurface)
                         .frame(height: 196)
                         .overlay(ProgressView())
                         .padding(.horizontal, 18)
@@ -75,6 +75,7 @@ struct BrowseView: View {
             }
             .padding(.bottom, 24)
         }
+        .background(Color.auxBackground)
         .navigationTitle("Browse")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -171,7 +172,7 @@ struct StoreListView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background(Color.auxBackground)
         .navigationTitle(title)
         .task { if shows.isEmpty { await load() } }
         .refreshable { await load() }
@@ -236,7 +237,7 @@ struct SearchView: View {
 
     private var localMatches: [Podcast] {
         guard !trimmed.isEmpty else { return [] }
-        return followed.filter { $0.title.localizedCaseInsensitiveContains(trimmed) || $0.author.localizedCaseInsensitiveContains(trimmed) }
+        return followed.filter { $0.displayTitle.localizedCaseInsensitiveContains(trimmed) || $0.title.localizedCaseInsensitiveContains(trimmed) || $0.author.localizedCaseInsensitiveContains(trimmed) }
     }
 
     var body: some View {
@@ -260,9 +261,9 @@ struct SearchView: View {
                     ForEach(localMatches) { podcast in
                         NavigationLink(value: Route.podcast(podcast)) {
                             HStack(spacing: 12) {
-                                ArtworkView(url: podcast.artworkURL, cornerRadius: 8).frame(width: 52, height: 52)
+                                ArtworkView(url: podcast.displayArtwork, cornerRadius: 8).frame(width: 52, height: 52)
                                 VStack(alignment: .leading) {
-                                    Text(podcast.title).font(.body.weight(.semibold)).lineLimit(1)
+                                    Text(podcast.displayTitle).font(.body.weight(.semibold)).lineLimit(1)
                                     Text(podcast.author).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                                 }
                             }
@@ -279,6 +280,8 @@ struct SearchView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Color.auxBackground)
         .overlay {
             if trimmed.isEmpty {
                 ContentUnavailableView("Search Podcasts", systemImage: "magnifyingglass",

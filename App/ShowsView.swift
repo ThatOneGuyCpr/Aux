@@ -15,9 +15,26 @@ struct ShowsView: View {
     @State private var showingSettings = false
     @State private var importing = false
     @State private var unfollowing: Podcast?
+    @State private var reordering = false
+
+    private var appearance: Appearance { Appearance.shared }
 
     private var sortedShows: [Podcast] {
-        shows.sorted { ($0.latestEpisodeDate ?? .distantPast) > ($1.latestEpisodeDate ?? .distantPast) }
+        switch appearance.showsSort {
+        case .latest:
+            return shows.sorted { ($0.latestEpisodeDate ?? .distantPast) > ($1.latestEpisodeDate ?? .distantPast) }
+        case .name:
+            return shows.sorted { $0.displayTitle.localizedCaseInsensitiveCompare($1.displayTitle) == .orderedAscending }
+        case .added:
+            return shows.sorted { ($0.subscribedAt ?? .distantPast) > ($1.subscribedAt ?? .distantPast) }
+        case .manual:
+            return shows.sorted { $0.sortIndex < $1.sortIndex }
+        }
+    }
+
+    private var columns: [GridItem] {
+        let count = appearance.showsLayout == .smallGrid ? 3 : 2
+        return Array(repeating: GridItem(.flexible(), spacing: count == 3 ? 10 : 14), count: count)
     }
 
     private var resume: Episode? {
@@ -39,7 +56,7 @@ struct ShowsView: View {
                         }
                     }
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(.white.opacity(0.08)))
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.auxSurface))
                 }
                 if let resume {
                     ResumeCard(episode: resume)
@@ -56,19 +73,25 @@ struct ShowsView: View {
                         Button("Import from Another App") { importing = true }
                     }
                     .padding(.top, 60)
-                } else {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 20) {
+                } else if appearance.showsLayout == .list {
+                    LazyVStack(spacing: 0) {
                         ForEach(sortedShows) { podcast in
                             NavigationLink(value: Route.podcast(podcast)) {
-                                ShowTile(podcast: podcast)
+                                ShowListRow(podcast: podcast)
                             }
                             .buttonStyle(.plain)
-                            .contextMenu {
-                                Button("Refresh", systemImage: "arrow.clockwise") {
-                                    Task { try? await FeedService.refresh(podcast, context: context, force: true) }
-                                }
-                                Button("Unfollow", systemImage: "minus.circle", role: .destructive) { unfollowing = podcast }
+                            .contextMenu { showMenu(podcast) }
+                            Divider().padding(.leading, 76)
+                        }
+                    }
+                } else {
+                    LazyVGrid(columns: columns, spacing: appearance.showsLayout == .smallGrid ? 16 : 20) {
+                        ForEach(sortedShows) { podcast in
+                            NavigationLink(value: Route.podcast(podcast)) {
+                                ShowTile(podcast: podcast, compact: appearance.showsLayout == .smallGrid)
                             }
+                            .buttonStyle(.plain)
+                            .contextMenu { showMenu(podcast) }
                         }
                     }
                 }
@@ -76,8 +99,29 @@ struct ShowsView: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 24)
         }
+        .background(Color.auxBackground)
         .navigationTitle("Shows")
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Layout", selection: Binding(get: { appearance.showsLayout }, set: { appearance.showsLayout = $0 })) {
+                        ForEach(ShowsLayout.allCases) { Label($0.label, systemImage: $0.icon).tag($0) }
+                    }
+                    Picker("Sort By", selection: Binding(get: { appearance.showsSort }, set: { appearance.showsSort = $0 })) {
+                        ForEach(ShowsSort.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    Picker("Badges", selection: Binding(get: { appearance.badgeStyle }, set: { appearance.badgeStyle = $0 })) {
+                        ForEach(BadgeStyle.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    if appearance.showsSort == .manual {
+                        Button("Reorder Shows", systemImage: "arrow.up.arrow.down") { reordering = true }
+                    }
+                } label: {
+                    Label("View Options", systemImage: appearance.showsLayout.icon)
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Add by RSS Link", systemImage: "dot.radiowaves.up.forward") { showingAdd = true }
@@ -98,11 +142,14 @@ struct ShowsView: View {
         .sheet(isPresented: $showingSettings) {
             SettingsView()
         }
+        .sheet(isPresented: $reordering) {
+            ReorderShowsSheet(shows: sortedShows)
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data, .xml, .json]) { result in
             guard case .success(let url) = result else { return }
             Task { await transfer.importFile(url, context: context, engine: engine) }
         }
-        .confirmationDialog("Unfollow \(unfollowing?.title ?? "")?", isPresented: Binding(
+        .confirmationDialog("Unfollow \(unfollowing?.displayTitle ?? "")?", isPresented: Binding(
             get: { unfollowing != nil }, set: { if !$0 { unfollowing = nil } }
         ), titleVisibility: .visible) {
             Button("Unfollow", role: .destructive) {
@@ -110,23 +157,101 @@ struct ShowsView: View {
             }
         }
     }
+
+    @ViewBuilder
+    private func showMenu(_ podcast: Podcast) -> some View {
+        Button("Refresh", systemImage: "arrow.clockwise") {
+            Task { try? await FeedService.refresh(podcast, context: context, force: true) }
+        }
+        Button("Unfollow", systemImage: "minus.circle", role: .destructive) { unfollowing = podcast }
+    }
+}
+
+/// The badge under a show's name, in whichever style is chosen.
+private struct ShowBadge: View {
+    let podcast: Podcast
+
+    var body: some View {
+        let style = Appearance.shared.badgeStyle
+        let count = style == .unplayed ? podcast.recentUnplayedCount : podcast.newCount
+        if style != .off, count > 0 {
+            if style == .dot {
+                HStack(spacing: 5) {
+                    Circle().fill(Color.auxRed).frame(width: 7, height: 7)
+                    Text("New").font(.footnote.weight(.semibold)).foregroundStyle(Color.auxRed)
+                }
+            } else {
+                Text(style == .unplayed ? "\(count) unplayed" : "\(count) new")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Color.auxRed)
+            }
+        } else if let date = podcast.latestEpisodeDate {
+            Text("Updated \(date.formatted(.dateTime.month(.abbreviated).day()))")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct ShowListRow: View {
+    let podcast: Podcast
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ArtworkView(url: podcast.displayArtwork, cornerRadius: 10).frame(width: 62, height: 62)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(podcast.displayTitle).font(.body.weight(.semibold)).lineLimit(2)
+                ShowBadge(podcast: podcast)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+    }
+}
+
+private struct ReorderShowsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var shows: [Podcast]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(shows) { podcast in
+                    HStack(spacing: 12) {
+                        ArtworkView(url: podcast.displayArtwork, cornerRadius: 6).frame(width: 40, height: 40)
+                        Text(podcast.displayTitle).lineLimit(1)
+                    }
+                }
+                .onMove { shows.move(fromOffsets: $0, toOffset: $1) }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Reorder Shows")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        for (index, podcast) in shows.enumerated() { podcast.sortIndex = index }
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
 }
 
 private struct ShowTile: View {
     let podcast: Podcast
+    var compact = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            ArtworkView(url: podcast.artworkURL, cornerRadius: 12)
+        VStack(alignment: .leading, spacing: compact ? 5 : 7) {
+            ArtworkView(url: podcast.displayArtwork, cornerRadius: compact ? 10 : 12)
             VStack(alignment: .leading, spacing: 1) {
-                Text(podcast.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                let count = podcast.newCount
-                if count > 0 {
-                    Text("\(count) new").font(.footnote.weight(.semibold)).foregroundStyle(Color.auxRed)
-                } else if let date = podcast.latestEpisodeDate {
-                    Text("Updated \(date.formatted(.dateTime.month(.abbreviated).day()))")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
+                Text(podcast.displayTitle)
+                    .font(compact ? .footnote.weight(.semibold) : .subheadline.weight(.semibold))
+                    .lineLimit(1)
+                ShowBadge(podcast: podcast)
+                    .font(compact ? .caption2 : .footnote)
             }
         }
         .contentShape(Rectangle())
@@ -165,16 +290,16 @@ private struct ResumeCard: View {
             } label: {
                 Image(systemName: current && engine.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(Color.auxBackground)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(.white))
+                    .background(Circle().fill(Color.primary))
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(current && engine.isPlaying ? "Pause" : "Resume")
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 18).fill(.white.opacity(0.08)))
+        .background(RoundedRectangle(cornerRadius: 18).fill(Color.auxSurface))
         .contextMenu { EpisodeActions(episode: episode, showGoToShow: true) }
     }
 }
@@ -268,6 +393,16 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    NavigationLink {
+                        AppearanceSettingsView()
+                    } label: {
+                        Label("Appearance", systemImage: "paintbrush")
+                    }
+                } footer: {
+                    Text("Themes, accent color, fonts, layouts, swipe actions, player buttons, tabs and app icons.")
+                }
+
                 Section {
                     if transfer.autoBackupOn {
                         LabeledContent("Folder", value: transfer.autoFolderName ?? "Unknown")

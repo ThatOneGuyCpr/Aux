@@ -41,8 +41,8 @@ struct NewView: View {
                     .font(.subheadline.weight(filter == option ? .bold : .semibold))
                     .padding(.horizontal, 14)
                     .frame(height: 34)
-                    .background(Capsule().fill(filter == option ? Color.white : Color.white.opacity(0.12)))
-                    .foregroundStyle(filter == option ? Color.black : Color.white)
+                    .background(Capsule().fill(filter == option ? Color.primary : Color.primary.opacity(0.12)))
+                    .foregroundStyle(filter == option ? Color.auxBackground : Color.primary)
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(filter == option ? .isSelected : [])
                 }
@@ -118,21 +118,7 @@ private struct EpisodeFeed<Chips: View>: View {
                         EpisodeRow(episode: episode, showsPodcast: true)
                             .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 18))
                             .listRowBackground(Color.clear)
-                            .swipeActions(edge: .leading) {
-                                Button(episode.isPlayed ? "Unplayed" : "Played", systemImage: "checkmark") {
-                                    episode.isPlayed ? engine.markUnplayed(episode) : engine.markPlayed(episode)
-                                }
-                                .tint(.green)
-                            }
-                            .swipeActions(edge: .trailing) {
-                                if episode.inQueue {
-                                    Button("Remove", systemImage: "minus.circle") { engine.removeFromQueue(episode) }
-                                        .tint(.gray)
-                                } else if !engine.isCurrent(episode) {
-                                    Button("Up Next", systemImage: "text.badge.plus") { engine.addToQueue(episode) }
-                                        .tint(Color.auxRed)
-                                }
-                            }
+                            .episodeSwipeActions(episode)
                     }
                 } header: {
                     Text(title.uppercased())
@@ -144,7 +130,7 @@ private struct EpisodeFeed<Chips: View>: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background(Color.auxBackground)
     }
 
     @ViewBuilder private var empty: some View {
@@ -190,6 +176,7 @@ private struct UpNextList<Chips: View>: View {
                 EpisodeRow(episode: episode, showsPodcast: true)
                     .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 18))
                     .listRowBackground(Color.clear)
+                    .episodeSwipeActions(episode)
             }
             .onMove { source, destination in engine.moveQueue(ordered, from: source, to: destination) }
             .onDelete { offsets in
@@ -199,7 +186,7 @@ private struct UpNextList<Chips: View>: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background(Color.auxBackground)
         .toolbar {
             if !ordered.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {

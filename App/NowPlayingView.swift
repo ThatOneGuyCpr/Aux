@@ -16,8 +16,8 @@ struct NowPlayingView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [engine.tint, engine.tint.mix(with: .black, by: 0.6)],
-                           startPoint: .top, endPoint: .bottom)
+            NowPlayingBackground(style: Appearance.shared.nowPlayingStyle, tint: engine.tint,
+                                 palette: engine.palette, artwork: engine.current?.artwork)
                 .ignoresSafeArea()
                 .animation(.easeInOut(duration: 0.5), value: engine.tint)
 
@@ -28,6 +28,7 @@ struct NowPlayingView: View {
             }
         }
         .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
         .sheet(isPresented: $showingTranscript) {
             if let episode = engine.current { TranscriptView(episode: episode) }
         }
@@ -122,6 +123,20 @@ struct NowPlayingView: View {
 
     private func bottomBar(_ episode: Episode) -> some View {
         HStack {
+            ForEach(Appearance.shared.playerButtons) { button in
+                playerButton(button, episode: episode)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white.opacity(0.85))
+        .frame(height: 44)
+    }
+
+    @ViewBuilder
+    private func playerButton(_ button: PlayerButton, episode: Episode) -> some View {
+        switch button {
+        case .speed:
             Menu {
                 if engine.usesShowSpeed {
                     Text("Saved for this show only")
@@ -139,32 +154,43 @@ struct NowPlayingView: View {
                     .overlay(Capsule().strokeBorder(.white.opacity(0.7), lineWidth: 1.5))
             }
             .accessibilityLabel("Playback speed \(formatSpeed(engine.rate))")
-            .frame(maxWidth: .infinity)
-
+        case .transcript:
             Button { showingTranscript = true } label: {
-                Image(systemName: "quote.bubble").font(.title3)
+                Image(systemName: button.icon).font(.title3)
             }
             .disabled(episode.transcriptURL == nil)
             .opacity(episode.transcriptURL == nil ? 0.35 : 1)
             .accessibilityLabel("Transcript")
-            .frame(maxWidth: .infinity)
-
-            AirPlayButton()
-                .frame(width: 44, height: 44)
-                .frame(maxWidth: .infinity)
-
+        case .airplay:
+            AirPlayButton().frame(width: 44, height: 44)
+        case .sleep:
             SleepTimerMenu()
-                .frame(maxWidth: .infinity)
-
+        case .upNext:
             Button { showingQueue = true } label: {
-                Image(systemName: "list.bullet").font(.title3)
+                Image(systemName: button.icon).font(.title3)
             }
             .accessibilityLabel("Up Next")
-            .frame(maxWidth: .infinity)
+        case .chapters:
+            Button { showingChapters = true } label: {
+                Image(systemName: button.icon).font(.title3)
+            }
+            .disabled(engine.chapters.isEmpty)
+            .opacity(engine.chapters.isEmpty ? 0.35 : 1)
+            .accessibilityLabel("Chapters")
+        case .star:
+            Button { engine.toggleStar(episode) } label: {
+                Image(systemName: episode.isStarred ? "star.fill" : "star").font(.title3)
+                    .foregroundStyle(episode.isStarred ? Color.yellow : Color.white.opacity(0.85))
+            }
+            .accessibilityLabel(episode.isStarred ? "Unstar" : "Star")
+        case .share:
+            if let link = URL(string: episode.link ?? episode.audioURL) {
+                ShareLink(item: link, subject: Text(episode.title)) {
+                    Image(systemName: button.icon).font(.title3)
+                }
+                .accessibilityLabel("Share episode")
+            }
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.white.opacity(0.85))
-        .frame(height: 44)
     }
 
     private func moreMenu(_ episode: Episode) -> some View {
@@ -186,6 +212,61 @@ struct NowPlayingView: View {
                 .background(Circle().fill(.white.opacity(0.14)))
         }
         .accessibilityLabel("More options")
+    }
+}
+
+// MARK: Background
+
+private struct NowPlayingBackground: View {
+    let style: NowPlayingStyle
+    let tint: Color
+    let palette: [Color]
+    let artwork: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        switch style {
+        case .tint:
+            LinearGradient(colors: [tint, tint.mix(with: .black, by: 0.6)], startPoint: .top, endPoint: .bottom)
+        case .blur:
+            GeometryReader { geo in
+                ZStack {
+                    Color.black
+                    ArtworkView(url: artwork, cornerRadius: 0)
+                        .frame(width: geo.size.height, height: geo.size.height)
+                        .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                        .blur(radius: 70)
+                        .opacity(0.9)
+                    Color.black.opacity(0.32)
+                }
+            }
+        case .animated:
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+                let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+                MeshGradient(width: 3, height: 3, points: points(at: t), colors: meshColors)
+            }
+        case .black:
+            Color.black
+        }
+    }
+
+    /// The middle and edge points drift slowly; the corners stay put.
+    private func points(at t: Double) -> [SIMD2<Float>] {
+        let a = Float(sin(t * 0.35) * 0.16), b = Float(cos(t * 0.29) * 0.16)
+        let c = Float(sin(t * 0.21) * 0.12), d = Float(cos(t * 0.24) * 0.12)
+        return [
+            [0, 0], [0.5 + c, 0], [1, 0],
+            [0, 0.5 + d], [0.5 + a, 0.5 + b], [1, 0.5 - d],
+            [0, 1], [0.5 - c, 1], [1, 1],
+        ]
+    }
+
+    private var meshColors: [Color] {
+        let p = palette.count >= 4 ? palette : [tint, tint, tint, tint]
+        let deep = tint.mix(with: .black, by: 0.55)
+        return [p[0], tint, p[1],
+                p[2].mix(with: p[0], by: 0.5), tint.mix(with: .white, by: 0.08), p[3].mix(with: p[1], by: 0.5),
+                deep, p[2].mix(with: .black, by: 0.4), deep]
     }
 }
 

@@ -22,9 +22,14 @@ final class ImageCache {
         if let hit = cached(url) { return hit }
         if let task = inFlight[url] { return await task.value }
         let task = Task.detached(priority: .userInitiated) { () -> UIImage? in
-            guard let source = URL(string: url),
-                  let response = try? await URLSession.shared.data(from: source),
-                  let image = UIImage(data: response.0) else { return nil }
+            guard let source = URL(string: url) else { return nil }
+            let data: Data?
+            if source.isFileURL {
+                data = try? Data(contentsOf: source)
+            } else {
+                data = try? await URLSession.shared.data(from: source).0
+            }
+            guard let data, let image = UIImage(data: data) else { return nil }
             let longest = max(image.size.width, image.size.height)
             guard longest > 900 else { return image }
             let scale = 900 / longest
@@ -52,25 +57,56 @@ final class ImageCache {
         url.flatMap { tints[$0] }
     }
 
+    /// A bright version of the artwork's color, for the Match Artwork accent.
+    /// Nil for gray artwork, where any accent pulled from it would look muddy.
+    func accent(_ url: String?) async -> Color? {
+        guard let url, let image = await image(url) else { return nil }
+        return await Task.detached { () -> Color? in
+            guard let average = Self.averageColor(of: image, in: nil) else { return nil }
+            var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            average.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+            guard s > 0.12 else { return nil }
+            return Color(uiColor: UIColor(hue: h, saturation: min(max(s * 1.3, 0.5), 0.9), brightness: 0.95, alpha: 1))
+        }.value
+    }
+
+    /// Four dark colors from the artwork's corners, for the animated Now Playing background.
+    func palette(_ url: String?) async -> [Color] {
+        guard let url, let image = await image(url) else { return [] }
+        return await Task.detached { () -> [Color] in
+            let w = image.size.width * image.scale, h = image.size.height * image.scale
+            let rects = [CGRect(x: 0, y: h / 2, width: w / 2, height: h / 2), CGRect(x: w / 2, y: h / 2, width: w / 2, height: h / 2),
+                         CGRect(x: 0, y: 0, width: w / 2, height: h / 2), CGRect(x: w / 2, y: 0, width: w / 2, height: h / 2)]
+            return rects.compactMap { rect in Self.averageColor(of: image, in: rect).map { Self.darkened($0) } }
+        }.value
+    }
+
     nonisolated private static func backgroundTint(for image: UIImage) -> Color? {
+        averageColor(of: image, in: nil).map(darkened)
+    }
+
+    nonisolated private static func darkened(_ color: UIColor) -> Color {
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        color.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        return Color(uiColor: UIColor(hue: hue,
+                                      saturation: min(saturation * 1.15, 0.85),
+                                      brightness: min(max(brightness * 0.6, 0.18), 0.4),
+                                      alpha: 1))
+    }
+
+    /// Average color of the whole image, or of one part of it (Core Image coordinates).
+    nonisolated private static func averageColor(of image: UIImage, in rect: CGRect?) -> UIColor? {
         guard let input = CIImage(image: image) else { return nil }
         let filter = CIFilter.areaAverage()
         filter.inputImage = input
-        filter.extent = input.extent
+        filter.extent = rect ?? input.extent
         guard let output = filter.outputImage else { return nil }
         var pixel = [UInt8](repeating: 0, count: 4)
         let context = CIContext(options: [.workingColorSpace: NSNull()])
         context.render(output, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
                        format: .RGBA8, colorSpace: nil)
-        let average = UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255,
-                              blue: CGFloat(pixel[2]) / 255, alpha: 1)
-        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
-        average.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
-        let adjusted = UIColor(hue: hue,
-                               saturation: min(saturation * 1.15, 0.85),
-                               brightness: min(max(brightness * 0.6, 0.18), 0.4),
-                               alpha: 1)
-        return Color(uiColor: adjusted)
+        return UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255,
+                       blue: CGFloat(pixel[2]) / 255, alpha: 1)
     }
 }
 
@@ -87,7 +123,7 @@ struct ArtworkView: View {
     }
 
     var body: some View {
-        Color(white: 0.14)
+        Color.primary.opacity(0.08)
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let image {
@@ -97,7 +133,7 @@ struct ArtworkView: View {
                 }
             }
             .clipShape(.rect(cornerRadius: cornerRadius))
-            .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(.white.opacity(0.08), lineWidth: 0.5))
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
             .task(id: url) {
                 guard let url else { image = nil; return }
                 if let hit = ImageCache.shared.cached(url) { image = hit; return }

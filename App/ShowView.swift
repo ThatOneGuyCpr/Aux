@@ -1,5 +1,7 @@
+import PhotosUI
 import SwiftData
 import SwiftUI
+import UIKit
 
 struct ShowView: View {
     @Environment(PlayerEngine.self) private var engine
@@ -8,11 +10,15 @@ struct ShowView: View {
     let podcast: Podcast
     @Query private var episodes: [Episode]
 
-    @State private var tint: Color
+    @State private var artworkTint: Color
     @State private var expanded = false
     @State private var confirmUnfollow = false
     @State private var refreshError: String?
     @State private var showingSettings = false
+
+    private var tint: Color {
+        podcast.customTintHex.map { Color(hex: $0) } ?? artworkTint
+    }
 
     private var visibleEpisodes: [Episode] {
         let ordered = podcast.oldestFirst ? Array(episodes.reversed()) : episodes
@@ -23,52 +29,53 @@ struct ShowView: View {
         self.podcast = podcast
         let url = podcast.feedURL
         _episodes = Query(filter: #Predicate<Episode> { $0.feedURL == url }, sort: \Episode.pubDate, order: .reverse)
-        _tint = State(initialValue: ImageCache.shared.cachedTint(podcast.artworkURL) ?? Color(white: 0.14))
+        _artworkTint = State(initialValue: ImageCache.shared.cachedTint(podcast.displayArtwork) ?? Color.gray.opacity(0.3))
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                header
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        Text("Episodes").font(.title2.weight(.bold))
-                        Spacer()
-                        Menu {
-                            Picker("Order", selection: Binding(get: { podcast.oldestFirst }, set: { podcast.oldestFirst = $0 })) {
-                                Text("Newest First").tag(false)
-                                Text("Oldest First").tag(true)
-                            }
-                            Toggle("Hide Played", isOn: Binding(get: { podcast.hidePlayed }, set: { podcast.hidePlayed = $0 }))
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(podcast.oldestFirst ? "Oldest first" : "Newest first")
-                                if podcast.hidePlayed { Text("· Unplayed") }
-                                Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold))
-                            }
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        }
+        List {
+            header
+                .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 14, trailing: 18))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+
+            HStack {
+                Text("Episodes").font(.title2.weight(.bold))
+                Spacer()
+                Menu {
+                    Picker("Order", selection: Binding(get: { podcast.oldestFirst }, set: { podcast.oldestFirst = $0 })) {
+                        Text("Newest First").tag(false)
+                        Text("Oldest First").tag(true)
                     }
-                    .padding(.bottom, 6)
-                    if let refreshError, episodes.isEmpty {
-                        Text(refreshError).font(.subheadline).foregroundStyle(.secondary).padding(.vertical, 20)
+                    Toggle("Hide Played", isOn: Binding(get: { podcast.hidePlayed }, set: { podcast.hidePlayed = $0 }))
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(podcast.oldestFirst ? "Oldest first" : "Newest first")
+                        if podcast.hidePlayed { Text("· Unplayed") }
+                        Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold))
                     }
-                    ForEach(visibleEpisodes) { episode in
-                        Divider().overlay(Color.white.opacity(0.06))
-                        EpisodeRow(episode: episode)
-                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 30)
+            .listRowInsets(EdgeInsets(top: 4, leading: 18, bottom: 4, trailing: 18))
+            .listRowBackground(Color.clear)
+
+            if let refreshError, episodes.isEmpty {
+                Text(refreshError).font(.subheadline).foregroundStyle(.secondary)
+                    .listRowBackground(Color.clear)
+            }
+
+            ForEach(visibleEpisodes) { episode in
+                EpisodeRow(episode: episode)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 18))
+                    .listRowBackground(Color.clear)
+                    .episodeSwipeActions(episode)
+            }
         }
-        .background(alignment: .top) {
-            LinearGradient(colors: [tint, tint, .black], startPoint: .top, endPoint: .bottom)
-                .frame(height: 520)
-                .ignoresSafeArea()
-        }
-        .background(Color.black)
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background { HeaderBackground(tint: tint) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -91,16 +98,16 @@ struct ShowView: View {
             }
         }
         .refreshable { await refresh(force: false) }
-        .task {
-            if let color = await ImageCache.shared.tint(podcast.artworkURL) {
-                withAnimation(.easeOut(duration: 0.3)) { tint = color }
+        .task(id: podcast.displayArtwork) {
+            if let color = await ImageCache.shared.tint(podcast.displayArtwork) {
+                withAnimation(.easeOut(duration: 0.3)) { artworkTint = color }
             }
         }
         .task {
             let stale = podcast.lastRefreshed.map { Date().timeIntervalSince($0) > 30 * 60 } ?? true
             if stale || episodes.isEmpty { await refresh(force: false) }
         }
-        .confirmationDialog("Unfollow \(podcast.title)?", isPresented: $confirmUnfollow, titleVisibility: .visible) {
+        .confirmationDialog("Unfollow \(podcast.displayTitle)?", isPresented: $confirmUnfollow, titleVisibility: .visible) {
             Button("Unfollow", role: .destructive) { FeedService.unfollow(podcast) }
         }
         .sheet(isPresented: $showingSettings) { ShowSettingsView(podcast: podcast) }
@@ -108,13 +115,13 @@ struct ShowView: View {
 
     private var header: some View {
         VStack(spacing: 14) {
-            ArtworkView(url: podcast.artworkURL, cornerRadius: 14)
+            ArtworkView(url: podcast.displayArtwork, cornerRadius: 14)
                 .frame(width: 216, height: 216)
-                .shadow(color: .black.opacity(0.5), radius: 25, y: 12)
+                .shadow(color: .black.opacity(0.4), radius: 25, y: 12)
                 .padding(.top, 4)
 
             VStack(spacing: 3) {
-                Text(podcast.title).font(.title2.weight(.heavy)).multilineTextAlignment(.center)
+                Text(podcast.displayTitle).font(.title2.weight(.heavy)).multilineTextAlignment(.center)
                 if !podcast.category.isEmpty {
                     Text(podcast.category).font(.callout.weight(.medium)).foregroundStyle(Color.auxRed)
                 }
@@ -145,17 +152,19 @@ struct ShowView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(podcast.summary)
                         .font(.subheadline)
-                        .foregroundStyle(Color(white: 0.78))
+                        .foregroundStyle(.secondary)
                         .lineLimit(expanded ? nil : 3)
                     if !expanded {
                         Button("More") { withAnimation { expanded = true } }
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
+                            .buttonStyle(.plain)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .frame(maxWidth: .infinity)
     }
 
     private func refresh(force: Bool) async {
@@ -172,8 +181,8 @@ private struct HeaderButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .frame(height: 46)
-            .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(configuration.isPressed ? 0.22 : 0.14)))
-            .foregroundStyle(.white)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(configuration.isPressed ? 0.2 : 0.11)))
+            .foregroundStyle(.primary)
     }
 }
 
@@ -225,6 +234,39 @@ struct ShowSettingsView: View {
     @Environment(PlayerEngine.self) private var engine
     @Environment(\.dismiss) private var dismiss
     let podcast: Podcast
+    @State private var artworkItem: PhotosPickerItem?
+
+    /// Saves a picked photo as square-ish artwork, at most 1200 px on the long side.
+    private func saveArtwork(_ item: PhotosPickerItem) async {
+        guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
+        let longest = max(image.size.width, image.size.height)
+        let scale = min(1, 1200 / longest)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let resized = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        guard let jpeg = resized.jpegData(compressionQuality: 0.88) else { return }
+        let name = "\(UUID().uuidString).jpg"
+        do {
+            try jpeg.write(to: ArtworkFiles.directory.appendingPathComponent(name), options: .atomic)
+            removeCustomArtworkFile()
+            podcast.customArtworkFile = name
+        } catch {
+            return
+        }
+        artworkItem = nil
+    }
+
+    private func removeCustomArtworkFile() {
+        if let old = podcast.customArtworkFile {
+            try? FileManager.default.removeItem(at: ArtworkFiles.directory.appendingPathComponent(old))
+        }
+    }
+
+    private func resetLook() {
+        removeCustomArtworkFile()
+        podcast.customArtworkFile = nil
+        podcast.customTitle = nil
+        podcast.customTintHex = nil
+    }
 
     private var customSpeedOn: Binding<Bool> {
         Binding(get: { podcast.customSpeed != nil }, set: { on in
@@ -274,6 +316,30 @@ struct ShowSettingsView: View {
                     Text("Every episode starts after the intro, and counts as finished when the outro begins.")
                 }
 
+                Section {
+                    TextField("Name", text: Binding(get: { podcast.customTitle ?? "" }, set: {
+                        podcast.customTitle = $0.isEmpty ? nil : $0
+                    }), prompt: Text(podcast.title))
+                    PhotosPicker(selection: $artworkItem, matching: .images) {
+                        HStack {
+                            Text("Artwork")
+                            Spacer()
+                            ArtworkView(url: podcast.displayArtwork, cornerRadius: 6).frame(width: 36, height: 36)
+                        }
+                    }
+                    .foregroundStyle(.primary)
+                    ColorPicker("Header Color", selection: Binding(
+                        get: { podcast.customTintHex.map { Color(hex: $0) } ?? Color.gray },
+                        set: { podcast.customTintHex = $0.hexValue }), supportsOpacity: false)
+                    if podcast.customTitle != nil || podcast.customArtworkFile != nil || podcast.customTintHex != nil {
+                        Button("Reset Look", role: .destructive) { resetLook() }
+                    }
+                } header: {
+                    Text("Look")
+                } footer: {
+                    Text("Your own name, artwork and header color for this show. They stay when the feed updates.")
+                }
+
                 Section("Episodes") {
                     Picker("Order", selection: Binding(get: { podcast.oldestFirst }, set: { podcast.oldestFirst = $0 })) {
                         Text("Newest First").tag(false)
@@ -282,7 +348,11 @@ struct ShowSettingsView: View {
                     Toggle("Hide Played", isOn: Binding(get: { podcast.hidePlayed }, set: { podcast.hidePlayed = $0 }))
                 }
             }
-            .navigationTitle(podcast.title)
+            .navigationTitle(podcast.displayTitle)
+            .onChange(of: artworkItem) { _, item in
+                guard let item else { return }
+                Task { await saveArtwork(item) }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }

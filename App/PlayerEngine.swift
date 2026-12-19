@@ -21,6 +21,7 @@ final class PlayerEngine {
     private(set) var rate: Float
     private(set) var chapters: [Chapter] = []
     private(set) var tint: Color = Color(white: 0.16)
+    private(set) var palette: [Color] = []
     private(set) var sleepTimer: SleepTimer = .off
 
     static let speeds: [Float] = [0.8, 1.0, 1.2, 1.5, 1.8, 2.0]
@@ -270,6 +271,8 @@ final class PlayerEngine {
             if let color = await ImageCache.shared.tint(artworkURL), loadToken == token {
                 tint = color
             }
+            let colors = await ImageCache.shared.palette(artworkURL)
+            if loadToken == token { palette = colors }
         }
     }
 

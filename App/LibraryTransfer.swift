@@ -100,6 +100,10 @@ struct LibraryBackup: Codable {
         var skipOutro: Int?
         var oldestFirst: Bool?
         var hidePlayed: Bool?
+        // Added in 0.5.
+        var customTitle: String?
+        var customTintHex: Int?
+        var sortIndex: Int?
     }
 
     struct EpisodeState: Codable {
@@ -167,7 +171,8 @@ final class LibraryTransfer {
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
             .map { LibraryBackup.Show(feedURL: $0.feedURL, title: $0.title, subscribed: $0.isSubscribed, subscribedAt: $0.subscribedAt,
                                       customSpeed: $0.customSpeed, skipIntro: $0.skipIntro, skipOutro: $0.skipOutro,
-                                      oldestFirst: $0.oldestFirst, hidePlayed: $0.hidePlayed) }
+                                      oldestFirst: $0.oldestFirst, hidePlayed: $0.hidePlayed,
+                                      customTitle: $0.customTitle, customTintHex: $0.customTintHex, sortIndex: $0.sortIndex) }
         let states = touched.map {
             LibraryBackup.EpisodeState(feedURL: $0.feedURL, guid: $0.guid, position: $0.position, isPlayed: $0.isPlayed,
                                        isNew: $0.isNew, lastPlayedAt: $0.lastPlayedAt, queueOrder: $0.queueOrder,
@@ -367,6 +372,9 @@ final class LibraryTransfer {
             if let outro = show.skipOutro { podcast.skipOutro = outro }
             if let oldest = show.oldestFirst { podcast.oldestFirst = oldest }
             if let hide = show.hidePlayed { podcast.hidePlayed = hide }
+            if let title = show.customTitle { podcast.customTitle = title }
+            if let tint = show.customTintHex { podcast.customTintHex = tint }
+            if let index = show.sortIndex { podcast.sortIndex = index }
         }
         try? context.save()
         if backup.playbackRate > 0 { engine.setGlobalRate(backup.playbackRate) }

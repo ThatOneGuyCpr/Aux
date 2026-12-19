@@ -33,7 +33,7 @@ struct PlayPill: View {
             .font(.footnote.weight(.bold))
             .padding(.horizontal, 12)
             .frame(height: 30)
-            .background(Capsule().fill(started || current ? Color.auxRed.opacity(0.2) : Color.white.opacity(0.1)))
+            .background(Capsule().fill(started || current ? Color.auxRed.opacity(0.2) : Color.primary.opacity(0.1)))
             .foregroundStyle(started || current ? Color.auxRed : Color.primary)
         }
         .buttonStyle(.plain)
@@ -149,11 +149,14 @@ struct EpisodeRow: View {
     /// List style shows artwork and the show name, for lists that mix shows.
     var showsPodcast = false
 
+    private var density: ListDensity { Appearance.shared.density }
+
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             if showsPodcast {
+                let side: CGFloat = density == .compact ? 44 : density == .roomy ? 68 : 56
                 ArtworkView(url: episode.artwork, cornerRadius: 8)
-                    .frame(width: 56, height: 56)
+                    .frame(width: side, height: side)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Button {
@@ -175,7 +178,7 @@ struct EpisodeRow: View {
                 .padding(.top, 4)
             }
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, density == .compact ? 8 : density == .roomy ? 16 : 12)
         .contentShape(Rectangle())
         .contextMenu { EpisodeActions(episode: episode, showGoToShow: showsPodcast) }
     }
@@ -202,11 +205,11 @@ struct EpisodeRow: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(episode.isPlayed ? .secondary : .primary)
                     .lineLimit(2)
-                if !episode.summary.isEmpty {
+                if !episode.summary.isEmpty, Appearance.shared.showDescriptions, density != .compact {
                     Text(episode.summary)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(density == .roomy ? 3 : 2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -226,5 +229,66 @@ struct SectionHeader: View {
             }
         }
         .foregroundStyle(.primary)
+    }
+}
+
+// MARK: Swipe actions
+
+private struct EpisodeSwipeActions: ViewModifier {
+    @Environment(PlayerEngine.self) private var engine
+    @Environment(DownloadManager.self) private var downloads
+    let episode: Episode
+
+    func body(content: Content) -> some View {
+        let appearance = Appearance.shared
+        content
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                button(for: appearance.swipeLeading)
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                button(for: appearance.swipeTrailing)
+            }
+    }
+
+    @ViewBuilder
+    private func button(for action: SwipeAction) -> some View {
+        switch action {
+        case .none:
+            EmptyView()
+        case .played:
+            Button(episode.isPlayed ? "Unplayed" : "Played", systemImage: episode.isPlayed ? "circle" : "checkmark") {
+                episode.isPlayed ? engine.markUnplayed(episode) : engine.markPlayed(episode)
+            }
+            .tint(.green)
+        case .upNext:
+            if episode.inQueue {
+                Button("Remove", systemImage: "minus.circle") { engine.removeFromQueue(episode) }.tint(.gray)
+            } else if !engine.isCurrent(episode) {
+                Button("Up Next", systemImage: "text.badge.plus") { engine.addToQueue(episode) }.tint(Color.auxRed)
+            }
+        case .playNext:
+            if !engine.isCurrent(episode) {
+                Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { engine.playNext(episode) }
+                    .tint(.orange)
+            }
+        case .star:
+            Button(episode.isStarred ? "Unstar" : "Star", systemImage: episode.isStarred ? "star.slash" : "star.fill") {
+                engine.toggleStar(episode)
+            }
+            .tint(.yellow)
+        case .download:
+            if episode.isDownloaded {
+                Button("Remove", systemImage: "trash") { downloads.remove(episode) }.tint(.gray)
+            } else if !downloads.isDownloading(episode) {
+                Button("Download", systemImage: "arrow.down.circle") { downloads.download(episode) }.tint(.blue)
+            }
+        }
+    }
+}
+
+extension View {
+    /// Swipe actions from Settings > Appearance, for any episode row in a List.
+    func episodeSwipeActions(_ episode: Episode) -> some View {
+        modifier(EpisodeSwipeActions(episode: episode))
     }
 }

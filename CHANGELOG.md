@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.0
+
+Make it yours. Everything lives in Settings > Appearance.
+
+- Themes (#26): Dark, True Black, Light, Indigo, Forest, Ocean, Rose and Sand. Every screen follows the theme
+- Accent color (#27): the theme's own, any color you pick, or Match Artwork, which takes it from whatever is playing
+- Now Playing backgrounds (#28): artwork tint, blurred artwork, an animated gradient from the artwork's colors, or black
+- Shows layout (#29): large grid, small grid or list, sorted by latest episode, name, date followed or your own order. The button left of + on Shows switches these on the spot
+- Badges (#30): new episodes, unplayed this month, a dot, or nothing
+- Player buttons (#31): pick up to five buttons under the player and their order. New options: chapters, star and share
+- Swipe actions (#32): choose what swiping right and left does on episodes. Show pages now support swiping too
+- List density (#33): compact, standard or roomy, and descriptions on or off
+- Font (#34): default, rounded or serif across the app
+- Per-show look (#36): your own name, artwork and header color for any show, from its Show Settings
+- App icons (#37): five icons. LiveContainer may not allow switching, so this one is a test
+- Tabs (#35): reorder or hide Shows, New and Browse, and choose which one Aux opens on
+- Mini player (#38): skip button, progress line, and show name or current chapter on the second line
+- Backups now include custom show names, colors and your show order
+
 ## 0.4.0
 
 Settings and safety.

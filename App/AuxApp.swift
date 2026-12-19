@@ -1,11 +1,6 @@
 import SwiftData
 import SwiftUI
 
-extension Color {
-    /// Apple Music style red.
-    static let auxRed = Color(red: 0.98, green: 0.18, blue: 0.28)
-}
-
 @main
 struct AuxApp: App {
     let container: ModelContainer
@@ -35,15 +30,34 @@ struct AuxApp: App {
                 .environment(downloads)
                 .environment(router)
                 .environment(transfer)
-                .tint(.auxRed)
-                .preferredColorScheme(.dark)
         }
         .modelContainer(container)
     }
 }
 
-enum AppTab: Hashable {
+enum AppTab: String, Hashable, CaseIterable {
     case shows, new, browse, search
+
+    /// Tabs people can reorder or hide. Search always sits apart in the tab bar.
+    static let reorderable: [AppTab] = [.shows, .new, .browse]
+
+    var title: String {
+        switch self {
+        case .shows: "Shows"
+        case .new: "New"
+        case .browse: "Browse"
+        case .search: "Search"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .shows: "square.stack.fill"
+        case .new: "clock.fill"
+        case .browse: "square.grid.2x2.fill"
+        case .search: "magnifyingglass"
+        }
+    }
 }
 
 enum Route: Hashable {
@@ -57,12 +71,17 @@ enum Route: Hashable {
 @MainActor
 @Observable
 final class Router {
-    var tab: AppTab = .shows
+    var tab: AppTab
     var showsPath: [Route] = []
     var newPath: [Route] = []
     var browsePath: [Route] = []
     var searchPath: [Route] = []
     var nowPlayingPresented = false
+
+    init() {
+        let appearance = Appearance.shared
+        tab = appearance.visibleTabs.contains(appearance.startTab) ? appearance.startTab : (appearance.visibleTabs.first ?? .shows)
+    }
 
     func open(_ podcast: Podcast) {
         nowPlayingPresented = false
@@ -90,21 +109,30 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Namespace private var playerNamespace
 
+    private var appearance: Appearance { Appearance.shared }
+
     var body: some View {
         @Bindable var router = router
 
         TabView(selection: $router.tab) {
-            Tab("Shows", systemImage: "square.stack.fill", value: AppTab.shows) {
-                NavigationStack(path: $router.showsPath) { ShowsView().withRoutes() }
-            }
-            Tab("New", systemImage: "clock.fill", value: AppTab.new) {
-                NavigationStack(path: $router.newPath) { NewView().withRoutes() }
-            }
-            Tab("Browse", systemImage: "square.grid.2x2.fill", value: AppTab.browse) {
-                NavigationStack(path: $router.browsePath) { BrowseView().withRoutes() }
+            ForEach(appearance.visibleTabs, id: \.self) { tab in
+                Tab(tab.title, systemImage: tab.icon, value: tab) {
+                    tabContent(tab)
+                }
             }
             Tab(value: AppTab.search, role: .search) {
-                NavigationStack(path: $router.searchPath) { SearchView().withRoutes() }
+                tabContent(.search)
+            }
+        }
+        .tint(Color.auxRed)
+        .preferredColorScheme(appearance.theme.scheme)
+        .fontDesign(appearance.fontChoice.design)
+        .onChange(of: appearance.visibleTabs) { _, visible in
+            if router.tab != .search, !visible.contains(router.tab) { router.tab = visible.first ?? .search }
+        }
+        .onChange(of: engine.tint) { _, _ in
+            if let url = engine.current?.artwork {
+                Task { appearance.artworkAccent = await ImageCache.shared.accent(url) }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -135,6 +163,17 @@ struct RootView: View {
             }
         }
     }
+
+    @ViewBuilder
+    private func tabContent(_ tab: AppTab) -> some View {
+        @Bindable var router = router
+        switch tab {
+        case .shows: NavigationStack(path: $router.showsPath) { ShowsView().withRoutes() }
+        case .new: NavigationStack(path: $router.newPath) { NewView().withRoutes() }
+        case .browse: NavigationStack(path: $router.browsePath) { BrowseView().withRoutes() }
+        case .search: NavigationStack(path: $router.searchPath) { SearchView().withRoutes() }
+        }
+    }
 }
 
 extension View {
@@ -159,6 +198,16 @@ struct MiniPlayer: View {
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
     @AppStorage(PlayerEngine.skipForwardKey) private var skipForward = 30
 
+    private var appearance: Appearance { Appearance.shared }
+
+    private var subtitle: String? {
+        guard let current = engine.current else { return nil }
+        if appearance.miniSubtitle == .chapter, let chapter = engine.currentChapter {
+            return chapter.title
+        }
+        return "\(current.showTitle) · \(formatLength(engine.remaining)) left"
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             ArtworkView(url: engine.current?.artwork, cornerRadius: 6)
@@ -167,8 +216,8 @@ struct MiniPlayer: View {
                 Text(engine.current?.title ?? "Not Playing")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                if let current = engine.current {
-                    Text("\(current.showTitle) · \(formatLength(engine.remaining)) left")
+                if let subtitle {
+                    Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -185,7 +234,7 @@ struct MiniPlayer: View {
             }
             .disabled(engine.current == nil)
             .accessibilityLabel(engine.isPlaying ? "Pause" : "Play")
-            if placement != .inline {
+            if placement != .inline && appearance.miniShowsForward {
                 Button {
                     engine.skipForward()
                 } label: {
@@ -201,6 +250,17 @@ struct MiniPlayer: View {
         .foregroundStyle(.primary)
         .padding(.leading, 10)
         .padding(.trailing, 6)
+        .overlay(alignment: .bottom) {
+            if appearance.miniShowsProgress, engine.duration > 0 {
+                GeometryReader { geo in
+                    Capsule().fill(Color.auxRed)
+                        .frame(width: geo.size.width * min(engine.currentTime / engine.duration, 1), height: 2)
+                }
+                .frame(height: 2)
+                .padding(.horizontal, 14)
+                .accessibilityHidden(true)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture {
             if engine.current != nil { router.nowPlayingPresented = true }

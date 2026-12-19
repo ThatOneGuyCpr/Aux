@@ -27,11 +27,36 @@ final class Podcast {
     var oldestFirst: Bool = false
     var hidePlayed: Bool = false
 
+    // Per-show look
+    var customTitle: String?
+    var customArtworkFile: String?
+    var customTintHex: Int?
+    var sortIndex: Int = 0
+
     @Relationship(deleteRule: .cascade, inverse: \Episode.podcast)
     var episodes: [Episode] = []
 
     init(feedURL: String) {
         self.feedURL = feedURL
+    }
+
+    var displayTitle: String {
+        if let customTitle, !customTitle.trimmingCharacters(in: .whitespaces).isEmpty { return customTitle }
+        return title
+    }
+
+    /// Your own artwork when you've set one, else the feed's.
+    var displayArtwork: String? {
+        if let customArtworkFile {
+            return ArtworkFiles.directory.appendingPathComponent(customArtworkFile).absoluteString
+        }
+        return artworkURL
+    }
+
+    /// Episodes not yet played that came out in the last 30 days.
+    var recentUnplayedCount: Int {
+        let cutoff = Date().addingTimeInterval(-30 * 86_400)
+        return episodes.reduce(0) { $0 + (!$1.isPlayed && $1.pubDate > cutoff ? 1 : 0) }
     }
 
     var newCount: Int {
@@ -79,14 +104,29 @@ final class Episode {
 }
 
 extension Episode {
-    var artwork: String? { artworkURL ?? podcast?.artworkURL }
-    var showTitle: String { podcast?.title ?? "" }
+    /// Custom show artwork wins over episode artwork, so a show you restyled looks the same everywhere.
+    var artwork: String? {
+        if podcast?.customArtworkFile != nil { return podcast?.displayArtwork }
+        return artworkURL ?? podcast?.artworkURL
+    }
+    var showTitle: String { podcast?.displayTitle ?? "" }
     var localURL: URL? { localFileName.map { DownloadPaths.directory.appendingPathComponent($0) } }
     var isDownloaded: Bool { localFileName != nil }
     var inQueue: Bool { queueOrder != nil }
     var hasProgress: Bool { position > 1 && !isPlayed }
     var remaining: Double { max(duration - position, 0) }
     var streamURL: URL? { localURL ?? URL(string: audioURL) }
+}
+
+enum ArtworkFiles {
+    static var directory: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = base.appendingPathComponent("Artwork", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: dir.path) {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        return dir
+    }
 }
 
 enum DownloadPaths {

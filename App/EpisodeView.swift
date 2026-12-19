@@ -9,7 +9,7 @@ struct EpisodeView: View {
 
     init(episode: Episode) {
         self.episode = episode
-        _tint = State(initialValue: ImageCache.shared.cachedTint(episode.artwork) ?? Color(white: 0.14))
+        _tint = State(initialValue: ImageCache.shared.cachedTint(episode.artwork) ?? Color.gray.opacity(0.3))
     }
 
     private var notes: AttributedString {
@@ -35,7 +35,7 @@ struct EpisodeView: View {
                         .shadow(color: .black.opacity(0.4), radius: 14, y: 6)
                     VStack(alignment: .leading, spacing: 4) {
                         if let podcast = episode.podcast {
-                            Button(podcast.title) { router.push(.podcast(podcast)) }
+                            Button(podcast.displayTitle) { router.push(.podcast(podcast)) }
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Color.auxRed)
                                 .buttonStyle(.plain)
@@ -78,14 +78,14 @@ struct EpisodeView: View {
                     DownloadButton(episode: episode)
                 }
 
-                Divider().overlay(Color.white.opacity(0.1))
+                Divider()
 
                 if notes.characters.isEmpty {
                     Text("No show notes for this episode.").foregroundStyle(.secondary)
                 } else {
                     Text(notes)
                         .font(.body)
-                        .foregroundStyle(Color(white: 0.86))
+                        .foregroundStyle(.primary.opacity(0.88))
                         .lineSpacing(3)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -95,12 +95,7 @@ struct EpisodeView: View {
             .padding(.top, 8)
             .padding(.bottom, 40)
         }
-        .background(alignment: .top) {
-            LinearGradient(colors: [tint, .black], startPoint: .top, endPoint: .bottom)
-                .frame(height: 360)
-                .ignoresSafeArea()
-        }
-        .background(Color.black)
+        .background { HeaderBackground(tint: tint, height: 360) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
