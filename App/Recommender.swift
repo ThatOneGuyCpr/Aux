@@ -115,6 +115,7 @@ final class Recommender {
     private(set) var hasTaste = true
 
     @ObservationIgnored private var similarCache: [String: [Pick]] = [:]
+    @ObservationIgnored private var lastCheck: Date?
     @ObservationIgnored private let notInterestedKey = "aux.notInterested"
 
     private static var cacheURL: URL {
@@ -169,7 +170,10 @@ final class Recommender {
 
     /// Rebuilds For You when your taste changed or the picks are over 12 hours old.
     func refreshIfNeeded(context: ModelContext) async {
-        let taste = buildTaste(context: context)
+        // Coming back to Browse a moment later doesn't need a fresh look at the library.
+        if let lastCheck, Date().timeIntervalSince(lastCheck) < 120 { return }
+        lastCheck = Date()
+        let taste = await buildTaste(context: context)
         hasTaste = !taste.liked.isEmpty
         guard hasTaste else { return }
         prune(taste.exclude)
@@ -180,7 +184,8 @@ final class Recommender {
     }
 
     func refresh(context: ModelContext) async {
-        let taste = buildTaste(context: context)
+        lastCheck = Date()
+        let taste = await buildTaste(context: context)
         hasTaste = !taste.liked.isEmpty
         guard hasTaste else { return }
         await rebuild(taste)
@@ -203,49 +208,10 @@ final class Recommender {
         try? encoder.encode(result).write(to: Self.cacheURL, options: .atomic)
     }
 
-    func buildTaste(context: ModelContext) -> Taste {
-        var taste = Taste()
-        let shows = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { !$0.isAudiobook }))) ?? []
-        let now = Date()
-        var finished: [(Date, String)] = []
-
-        for show in shows {
-            let newest = show.episodes.sorted { $0.pubDate > $1.pubDate }
-            let titles = newest.prefix(14).map(\.title)
-            let text = [show.title, show.category, String(show.summary.prefix(400)), titles.joined(separator: ". ")]
-                .filter { !$0.isEmpty }.joined(separator: ". ")
-            let entry = TasteShow(feedURL: show.feedURL, title: show.displayTitle, author: show.author, category: show.category,
-                                  text: text, recentTitles: titles, weight: 0,
-                                  podroll: show.podrollURLs.split(separator: "\n").map(String.init))
-            if show.rating == -1 {
-                taste.avoid.append(entry)
-                taste.exclude.insert(show.feedURL)
-                continue
-            }
-            if show.isSubscribed { taste.exclude.insert(show.feedURL) }
-
-            let hours = show.episodes.reduce(0.0) { $0 + ($1.isPlayed ? $1.duration : $1.position) } / 3600
-            let lastPlayed = show.episodes.compactMap(\.lastPlayedAt).max()
-            var weight = 0.0
-            if show.isSubscribed { weight += 1 }
-            if show.rating == 1 { weight += 1 }
-            weight += log2(1 + hours) * 1.2
-            if let lastPlayed, now.timeIntervalSince(lastPlayed) < 14 * 86_400 { weight += 0.6 }
-            guard weight >= 0.5 else { continue }
-
-            var liked = entry
-            liked.weight = weight
-            taste.liked.append(liked)
-            for episode in show.episodes where episode.isPlayed || episode.position > 600 {
-                finished.append((episode.lastPlayedAt ?? episode.pubDate, episode.title + ". " + String(episode.summary.prefix(160))))
-            }
-        }
-        taste.liked.sort { $0.weight > $1.weight }
-        taste.finished = finished.sorted { $0.0 > $1.0 }.prefix(40).map(\.1)
-        taste.exclude.formUnion(notInterested)
-        taste.signature = (taste.liked.map { "\($0.feedURL):\(Int($0.weight * 4))" } + taste.avoid.map { "-" + $0.feedURL })
-            .sorted().joined(separator: "|")
-        return taste
+    /// Reads your library on a background thread, so opening Browse never waits on it.
+    func buildTaste(context: ModelContext) async -> Taste {
+        let reader = TasteReader(modelContainer: context.container)
+        return await reader.taste(notInterested: notInterested)
     }
 
     // MARK: Building (off the main actor)
@@ -474,7 +440,9 @@ final class Recommender {
     /// Shows like one show: its podroll, its makers' other shows, and its category's chart.
     func similar(to podcast: Podcast, context: ModelContext) async -> [Pick] {
         if let cached = similarCache[podcast.feedURL] { return cached }
-        var exclude = buildTaste(context: context).exclude
+        let reader = TasteReader(modelContainer: context.container)
+        var exclude = await reader.excluded()
+        exclude.formUnion(notInterested)
         exclude.insert(podcast.feedURL)
         let seed = TasteShow(feedURL: podcast.feedURL, title: podcast.displayTitle, author: podcast.author,
                              category: podcast.category,
@@ -562,5 +530,63 @@ final class Recommender {
         FeedService.follow(podcast)
         try? context.save()
         removeFromResult(pick.feedURL)
+    }
+}
+
+// MARK: Background library reader
+
+/// Walks every show and episode off the main thread. Returns plain values only.
+@ModelActor
+actor TasteReader {
+    func taste(notInterested: Set<String>) -> Taste {
+        var taste = Taste()
+        let shows = (try? modelContext.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { !$0.isAudiobook }))) ?? []
+        let now = Date()
+        var finished: [(Date, String)] = []
+
+        for show in shows {
+            let newest = show.episodes.sorted { $0.pubDate > $1.pubDate }
+            let titles = newest.prefix(14).map(\.title)
+            let text = [show.title, show.category, String(show.summary.prefix(400)), titles.joined(separator: ". ")]
+                .filter { !$0.isEmpty }.joined(separator: ". ")
+            let entry = TasteShow(feedURL: show.feedURL, title: show.displayTitle, author: show.author, category: show.category,
+                                  text: text, recentTitles: titles, weight: 0,
+                                  podroll: show.podrollURLs.split(separator: "\n").map(String.init))
+            if show.rating == -1 {
+                taste.avoid.append(entry)
+                taste.exclude.insert(show.feedURL)
+                continue
+            }
+            if show.isSubscribed { taste.exclude.insert(show.feedURL) }
+
+            let hours = show.episodes.reduce(0.0) { $0 + ($1.isPlayed ? $1.duration : $1.position) } / 3600
+            let lastPlayed = show.episodes.compactMap(\.lastPlayedAt).max()
+            var weight = 0.0
+            if show.isSubscribed { weight += 1 }
+            if show.rating == 1 { weight += 1 }
+            weight += log2(1 + hours) * 1.2
+            if let lastPlayed, now.timeIntervalSince(lastPlayed) < 14 * 86_400 { weight += 0.6 }
+            guard weight >= 0.5 else { continue }
+
+            var liked = entry
+            liked.weight = weight
+            taste.liked.append(liked)
+            for episode in show.episodes where episode.isPlayed || episode.position > 600 {
+                finished.append((episode.lastPlayedAt ?? episode.pubDate, episode.title + ". " + String(episode.summary.prefix(160))))
+            }
+        }
+        taste.liked.sort { $0.weight > $1.weight }
+        taste.finished = finished.sorted { $0.0 > $1.0 }.prefix(40).map(\.1)
+        taste.exclude.formUnion(notInterested)
+        taste.signature = (taste.liked.map { "\($0.feedURL):\(Int($0.weight * 4))" } + taste.avoid.map { "-" + $0.feedURL })
+            .sorted().joined(separator: "|")
+        return taste
+    }
+
+    /// Followed and disliked shows, without touching any episodes.
+    func excluded() -> Set<String> {
+        let descriptor = FetchDescriptor<Podcast>(predicate: #Predicate { $0.isSubscribed || $0.rating == -1 })
+        let shows = (try? modelContext.fetch(descriptor)) ?? []
+        return Set(shows.map(\.feedURL))
     }
 }

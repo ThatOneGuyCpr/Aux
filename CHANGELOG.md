@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- Fixed the pause when opening Browse. For You was reading your whole library on the main thread every time; that now happens in the background, and at most every couple of minutes. Show pages load More Like This the same way
+
 ## 0.8.0
 
 For You.
