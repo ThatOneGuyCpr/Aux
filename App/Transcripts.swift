@@ -38,6 +38,8 @@ struct StoredTranscript: Codable, Sendable {
     var segments: [TranscriptSegment]
     var ads: [AdRange]
     var chapters: [StoredChapter]
+    /// Which version of ad and chapter finding made `ads` and `chapters`. Missing on 0.9.0 transcripts.
+    var analysisVersion: Int?
 
     var isTimed: Bool { segments.contains { $0.start >= 0 } }
 
@@ -90,6 +92,18 @@ enum TranscriptStore {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         try? encoder.encode(transcript).write(to: fileURL(transcript.key), options: .atomic)
+    }
+
+    /// Loads a transcript, redoing its ads and chapters if they came from an older version of Aux.
+    static func loadCurrent(_ key: String, duration: Double) -> StoredTranscript? {
+        guard var transcript = load(key) else { return nil }
+        if (transcript.analysisVersion ?? 1) < TranscriptAnalysis.version {
+            transcript.ads = TranscriptAnalysis.ads(in: transcript.segments, duration: duration)
+            transcript.chapters = TranscriptAnalysis.chapters(from: transcript.segments, duration: duration, ads: transcript.ads)
+            transcript.analysisVersion = TranscriptAnalysis.version
+            save(transcript)
+        }
+        return transcript
     }
 
     static func delete(_ key: String) {
@@ -147,81 +161,149 @@ enum AdMode: Int, CaseIterable, Identifiable {
 }
 
 enum TranscriptAnalysis {
-    private static let strong = [
-        "brought to you by", "sponsored by", "is sponsored", "are sponsored", "today's sponsor", "our sponsor",
-        "support for (this|the) (show|podcast|episode)", "supported by", "promo code", "offer code", "discount code",
-        "use (the )?code", "with code", "(dot com|\\.com) ?(/|slash)", "free trial", "first (month|order|box) free",
-        "\\d+ ?(%|percent) off", "terms (and conditions )?apply", "visit [a-z]+ ?(dot|\\.) ?com", "go to [a-z]+ ?(dot|\\.) ?com",
-        "download the [a-z]+ app", "head (over )?to [a-z]+ ?(dot|\\.) ?com", "money.back guarantee",
-        "betterhelp", "squarespace", "hellofresh", "manscaped", "expressvpn", "nordvpn", "athletic greens",
-        "ziprecruiter", "factor meals", "shopify\\.com", "rocket money", "liquid i\\.?v"
+    /// Bump when ad or chapter finding changes, so saved transcripts get looked at again.
+    static let version = 2
+
+    // Closing cues: the web address or code at the end of a read. Weight 4.
+    private static let closing = [
+        "[a-z0-9]+ ?(\\.|dot) ?com ?(/|slash) ?[a-z]+", "promo code", "offer code", "discount code", "coupon code",
+        "use (the )?code", "with (the )?code", "enter (the )?code", "code [a-z]+ at checkout"
     ]
-    private static let weak = [
-        "sign up", "check (them|it) out", "link in the (show notes|description)", "limited time", "special offer",
-        "exclusive offer", "listeners of (this|the) (show|podcast)", "for a limited", "get started", "save \\d+"
+    // Opening cues: how reads start. Weight 3.
+    private static let opening = [
+        "brought to you by", "sponsored by", "(is|are|was) sponsored", "today's sponsor", "our sponsor", "this week's sponsor",
+        "support for (this|the) (show|podcast|episode)", "(is|are) supported by", "partnered with", "presented by",
+        "a word from our", "thanks to [a-z ]{2,30} for (sponsoring|supporting)"
     ]
+    // Sales language. Weight 1 each.
+    private static let sales = [
+        "free trial", "first (month|order|box|purchase) free", "\\d+ ?(%|percent) off", "terms (and conditions )?apply",
+        "free shipping", "new customers", "money.back guarantee", "no contract", "cancel anytime", "limited time",
+        "special offer", "exclusive offer", "listeners (of|to) (this|the) (show|podcast)", "sign up (today|now|at)",
+        "download the [a-z]+ app", "(go|head) (over )?to [a-z0-9]+ ?(\\.|dot) ?com", "visit [a-z0-9]+ ?(\\.|dot) ?com",
+        "(\\$|dollars? )\\d+ (a|per) month", "per month", "unlimited (talk|text|data)", "wireless", "premium",
+        "link in the (show notes|description)", "check (them|it) out", "get started", "save (up to )?\\d+", "risk.free",
+        "dot com", "\\.com"
+    ]
+    // Advertisers heard all over podcasts. Weight 2: a mention alone isn't an ad, but it adds up.
+    private static let brands = [
+        "mint ?mobile", "squarespace", "betterhelp", "hellofresh", "manscaped", "expressvpn", "nordvpn", "surfshark",
+        "athletic greens", "ag1", "ziprecruiter", "zip recruiter", "factor( meals)?", "shopify", "rocket money", "liquid i\\.?v",
+        "draftkings", "fanduel", "prizepicks", "underdog", "stamps\\.com", "quip", "blue apron", "mack weldon", "harry's",
+        "dollar shave", "bombas", "rocket mortgage", "progressive", "geico", "liberty mutual", "lume", "ritual", "the ridge",
+        "true classic", "magic spoon", "cash app", "chime", "masterclass", "babbel", "rosetta stone", "calm app", "headspace",
+        "noom", "simplisafe", "indeed", "linkedin jobs", "netsuite", "monday\\.com", "grammarly", "zocdoc", "doordash",
+        "aura", "incogni", "deleteme", "helix", "saatva", "brooklinen", "cozy earth", "quince", "omaha steaks", "hims",
+        "keeps", "home chef", "green chef", "thrive market", "lmnt", "huel", "mud ?wtr", "vuori", "wix", "godaddy",
+        "1password", "policygenius", "ethos", "rakuten", "audible", "uber eats", "lyft", "coinbase", "robinhood",
+        "nutrafol", "everlywell", "function health", "ro\\.co", "henson", "meundies", "chubbies", "pela", "olipop",
+        "celsius", "rhone", "cuts clothing", "fum", "ka.?chava", "eight sleep", "oura", "whoop", "boll ?& ?branch"
+    ]
+    // Lines that lead into a break or come back from one.
     private static let lead = [
         "right back", "quick break", "short break", "word from our", "after (this|the break)", "take a (quick )?break",
-        "pay the bills", "ad break"
+        "pay the bills", "ad break", "commercial", "speaking of", "all right,? (everybody|folks|listen)"
     ]
-    private static let back = ["back to the (show|episode|conversation|interview|game)", "and we're back", "welcome back", "now back to"]
+    private static let back = ["back to the (show|episode|conversation|interview|game|podcast)", "and we're back",
+                               "welcome back", "now back to", "anyway,? (back|where was i)"]
 
     private static func regex(_ list: [String]) -> NSRegularExpression {
         try! NSRegularExpression(pattern: "\\b(" + list.joined(separator: "|") + ")", options: [.caseInsensitive])
     }
-    private static let strongRx = regex(strong)
-    private static let weakRx = regex(weak)
+    private static let closingRx = regex(closing)
+    private static let openingRx = regex(opening)
+    private static let salesRx = regex(sales)
+    private static let brandRx = regex(brands)
     private static let leadRx = regex(lead)
     private static let backRx = regex(back)
+    private static let urlBrandRx = try! NSRegularExpression(pattern: "\\b([a-z0-9]{3,})(?:\\s?(?:\\.|dot)\\s?com)", options: [.caseInsensitive])
+    private static let byBrandRx = try! NSRegularExpression(
+        pattern: "(?:brought to you by|sponsored by|supported by|support for (?:this|the) (?:show|podcast|episode) comes from|presented by|partnered with|thanks to) ([a-z0-9][a-z0-9'&]+(?: [a-z0-9][a-z0-9'&]+)?)",
+        options: [.caseInsensitive])
 
     private static func hits(_ rx: NSRegularExpression, _ text: String) -> Int {
         rx.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text))
     }
 
-    /// Finds ad reads from the words around them: promo codes, "brought to you by", URLs and the like.
+    private static func captures(_ rx: NSRegularExpression, _ text: String) -> [String] {
+        rx.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+            guard match.numberOfRanges > 1, let range = Range(match.range(at: 1), in: text) else { return nil }
+            return String(text[range])
+        }
+    }
+
+    /// Letters and digits only, so "Mint Mobile", "mintmobile.com" and "mint mobile dot com" all match.
+    private static func squash(_ text: String) -> String {
+        String(text.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init))
+    }
+
+    private static let notBrands: Set<String> = ["www", "the", "your", "this", "that", "and", "free", "code", "slash", "show", "podcast"]
+
+    private static func score(_ text: String) -> Int {
+        hits(closingRx, text) * 4 + hits(openingRx, text) * 3 + hits(brandRx, text) * 2 + hits(salesRx, text)
+    }
+
+    /// Finds ad reads. A read is anchored on its closing address or code, or its "brought to you by",
+    /// then stretched back and forward to wherever the same brand is mentioned, so the whole read is covered.
     static func ads(in segments: [TranscriptSegment], duration: Double) -> [AdRange] {
-        let timed = segments.filter { $0.start >= 0 }
+        let timed = segments.filter { $0.start >= 0 && !$0.text.isEmpty }
         guard timed.count > 3 else { return [] }
-        let scores = timed.map { hits(strongRx, $0.text) * 3 + hits(weakRx, $0.text) }
+        let texts = timed.map(\.text)
+        let squashed = texts.map(squash)
+        let scores = texts.map(score)
+        let anchors = texts.indices.filter { hits(closingRx, texts[$0]) > 0 || hits(openingRx, texts[$0]) > 0 }
+
         var ranges: [AdRange] = []
-        var i = 0
-        while i < timed.count {
-            guard scores[i] >= 3 else { i += 1; continue }
-            // Walk back over a lead-in ("we'll be right back", "a word from our sponsor").
-            var first = i
-            while first > 0, timed[i].start - timed[first - 1].start < 40,
-                  scores[first - 1] > 0 || hits(leadRx, timed[first - 1].text) > 0 {
-                first -= 1
-            }
-            // Walk forward while the ad language keeps coming, up to four minutes.
-            var last = i
-            var total = scores[i]
-            var j = i + 1
-            var lastHitEnd = timed[i].end
-            while j < timed.count, timed[j].start - timed[first].start < 240 {
-                if hits(backRx, timed[j].text) > 0 { break }
-                if scores[j] > 0 {
-                    total += scores[j]
-                    last = j
-                    lastHitEnd = timed[j].end
-                } else if timed[j].start - lastHitEnd > 35 {
-                    break
+        for anchor in anchors {
+            // The brand behind this read.
+            var names = captures(urlBrandRx, texts[anchor]) + captures(byBrandRx, texts[anchor])
+            let brandMatches = brandRx.matches(in: texts[anchor], range: NSRange(texts[anchor].startIndex..., in: texts[anchor]))
+            names += brandMatches.compactMap { Range($0.range, in: texts[anchor]).map { String(texts[anchor][$0]) } }
+            let keys = Set(names.map(squash).filter { $0.count >= 3 && !notBrands.contains($0) })
+
+            func mentions(_ index: Int) -> Bool {
+                keys.contains { key in
+                    squashed[index].contains(key) || (key.count > 6 && squashed[index].contains(String(key.prefix(key.count - 3))))
                 }
+            }
+
+            // Back: up to 150 seconds, to the earliest brand mention or the run of sales talk before the anchor.
+            var first = anchor
+            var k = anchor - 1
+            while k >= 0, timed[anchor].start - timed[k].start < 150 {
+                if hits(backRx, texts[k]) > 0 { break }
+                if mentions(k) || scores[k] >= 2 { first = k }
+                k -= 1
+            }
+            if first > 0, timed[first].start - timed[first - 1].start < 30, hits(leadRx, texts[first - 1]) > 0 { first -= 1 }
+
+            // Forward: up to 150 seconds, while the brand or sales talk continues, stopping at "back to the show".
+            var last = anchor
+            var j = anchor + 1
+            while j < timed.count, timed[j].start - timed[anchor].start < 150 {
+                if hits(backRx, texts[j]) > 0 { break }
+                if mentions(j) || scores[j] >= 2 { last = j }
+                else if timed[j].start - timed[last].end > 30 { break }
                 j += 1
             }
+
+            let total = (first...last).reduce(0) { $0 + scores[$1] }
+            let hasClosing = (first...last).contains { hits(closingRx, texts[$0]) > 0 }
+            let hasBrand = !keys.isEmpty && (first...last).filter(mentions).count >= 2
+            guard total >= 6 || (hasClosing && total >= 4) || (hasBrand && total >= 5) else { continue }
+
             let start = timed[first].start
-            var end = max(timed[last].end, lastHitEnd)
-            if end - start < 20 { end = min(start + 30, duration > 0 ? duration : start + 30) }
-            if total >= 5, end > start {
-                let reason = scores[i] >= 3 ? "Ad read" : "Possible ad"
-                ranges.append(AdRange(start: max(start - 1, 0), end: end, reason: reason))
-            }
-            i = j
+            var end = timed[last].end > timed[last].start ? timed[last].end : timed[last].start + 8
+            if end - start < 20 { end = start + 20 }
+            if duration > 0 { end = min(end, duration) }
+            guard end > start, end - start < 300 else { continue }
+            ranges.append(AdRange(start: max(start - 1, 0), end: end, reason: "Ad read"))
         }
-        // Join ads that sit back to back.
+
+        // Reads back to back (one sponsor straight into the next) become one break.
         var merged: [AdRange] = []
         for range in ranges.sorted(by: { $0.start < $1.start }) {
-            if let previous = merged.last, range.start - previous.end < 15 {
+            if let previous = merged.last, range.start - previous.end < 20 {
                 merged[merged.count - 1].end = max(previous.end, range.end)
             } else {
                 merged.append(range)
@@ -420,6 +502,10 @@ final class Transcriber {
     /// You asked for this one: it goes first.
     func request(_ episode: Episode) {
         guard Self.canTranscribe(episode) else { return }
+        // Already underway: don't queue a second run behind it.
+        if let phase = phases[episode.key], phase != .queued {
+            if case .failed = phase {} else { return }
+        }
         queue.removeAll { $0.key == episode.key }
         queue.insert((episode.key, false), at: 0)
         phases[episode.key] = .queued
@@ -448,8 +534,11 @@ final class Transcriber {
     func scheduleAutomatic() {
         guard TranscriptSettings.auto != "off", automaticAllowed, let context = container?.mainContext else { return }
         var picks: [Episode] = []
+        // The episode playing now, even if it's streaming: that means fetching the whole file, so only on Wi-Fi
+        // (or when it's downloaded already).
         if let current = engine?.current, Self.canTranscribe(current), !current.hasLocalTranscript,
-           AdMode.effective(for: current.podcast) != .keep {
+           AdMode.effective(for: current.podcast) != .keep,
+           current.isDownloaded || current.transcriptURL != nil || NetworkStatus.shared.isOnWiFi {
             picks.append(current)
         }
         var descriptor = FetchDescriptor<Episode>(predicate: #Predicate { $0.localFileName != nil && !$0.isPlayed && !$0.hasLocalTranscript },
@@ -555,7 +644,8 @@ final class Transcriber {
             let ads = TranscriptAnalysis.ads(in: finalSegments, duration: duration)
             let chapters = TranscriptAnalysis.chapters(from: finalSegments, duration: duration, ads: ads)
             let transcript = StoredTranscript(key: key, source: finalSource, created: Date(), episodeTitle: titles.0,
-                                              showTitle: titles.1, segments: finalSegments, ads: ads, chapters: chapters)
+                                              showTitle: titles.1, segments: finalSegments, ads: ads, chapters: chapters,
+                                              analysisVersion: TranscriptAnalysis.version)
             TranscriptStore.save(transcript)
             return transcript
         }.value
@@ -582,7 +672,8 @@ final class Transcriber {
                 let ads = TranscriptAnalysis.ads(in: segments, duration: duration)
                 let chapters = TranscriptAnalysis.chapters(from: segments, duration: duration, ads: ads)
                 let transcript = StoredTranscript(key: key, source: "feed", created: Date(), episodeTitle: titles.0,
-                                                  showTitle: titles.1, segments: segments, ads: ads, chapters: chapters)
+                                                  showTitle: titles.1, segments: segments, ads: ads, chapters: chapters,
+                                                  analysisVersion: TranscriptAnalysis.version)
                 TranscriptStore.save(transcript)
                 return transcript
             }.value

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.1
+
+Fixes.
+
+- Play and pause respond right away. The button changes the moment you tap it instead of waiting for the player to report back, and pausing no longer writes to the database on the spot (it saves a couple of seconds later)
+- Fixed the play/pause button flickering. Two causes: a late status update could flip it back, and the whole row of controls bounced on every tap
+- Fixed a rare case where pausing during a trimmed silence could restart playback a moment later
+- Fixed stutter in Now Playing: the whole screen was redrawing twice a second to keep the chapter name current, and the artwork's shadow was being redrawn on every frame of the pause animation. The mini player had the same twice-a-second redraw
+- Playing no longer reactivates the audio session every time, which was a slow call on each tap
+- If an episode can't start (a broken stream, say), the button goes back to Play instead of sitting on Pause
+- Better ad finding: each read is traced back from its web address or code to where the brand is first named, so a read whose only giveaway is "mintmobile.com/burr" at the end is caught in full. Back-to-back reads are joined into one break. Transcripts you already have are checked again the next time you play them
+- Transcribing the episode you're playing (when it isn't downloaded) now waits for Wi-Fi, and tapping Transcribe twice no longer queues it twice
+
 ## 0.9.0
 
 Transcripts, ads and stats.

@@ -80,12 +80,17 @@ struct NowPlayingView: View {
                             .accessibilityLabel("Full screen video")
                         }
                 } else {
+                    // The shadow comes from a plain shape behind the art: far cheaper to redraw while it scales.
                     ArtworkView(url: episode.artwork, cornerRadius: 14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14)
+                                .fill(.black)
+                                .shadow(color: .black.opacity(0.5), radius: 30, y: 18)
+                        )
                         .scaleEffect(engine.isPlaying ? 1 : 0.86)
-                        .animation(.spring(response: 0.45, dampingFraction: 0.7), value: engine.isPlaying)
+                        .animation(.spring(response: 0.4, dampingFraction: 0.82), value: engine.isPlaying)
                 }
             }
-            .shadow(color: .black.opacity(0.5), radius: 30, y: 18)
             .padding(.horizontal, 6)
             .overlay(alignment: .top) {
                 if engine.trimmingPause {
@@ -123,7 +128,8 @@ struct NowPlayingView: View {
                     .padding(.bottom, -12)
             }
 
-            Scrubber(chapterTitle: engine.currentChapter?.title) { showingChapters = true }
+            // The scrubber reads the time itself, so the rest of this screen doesn't redraw twice a second.
+            Scrubber { showingChapters = true }
                 .padding(.top, 22)
 
             controls.padding(.top, 22)
@@ -167,7 +173,6 @@ struct NowPlayingView: View {
             .accessibilityLabel("Forward \(skipForward) seconds")
         }
         .buttonStyle(.plain)
-        .symbolEffect(.bounce, value: engine.isPlaying)
         .padding(.horizontal, 8)
     }
 
@@ -376,8 +381,9 @@ private struct AdBanner: View {
 
 private struct Scrubber: View {
     @Environment(PlayerEngine.self) private var engine
-    let chapterTitle: String?
     var onChapterTap: () -> Void
+
+    private var chapterTitle: String? { engine.currentChapter?.title }
 
     @State private var dragValue: Double?
 

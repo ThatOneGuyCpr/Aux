@@ -73,6 +73,8 @@ final class PlayerEngine {
     @ObservationIgnored private var tokens: [NSObjectProtocol] = []
     @ObservationIgnored private var artwork: MPMediaItemArtwork?
     @ObservationIgnored private var sessionConfigured = false
+    @ObservationIgnored private var sessionActive = false
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var ticks = 0
     @ObservationIgnored private var skippedAds: Set<Int> = []
     @ObservationIgnored private var lastStatTick: Date?
@@ -168,9 +170,10 @@ final class PlayerEngine {
 
     private func loadTranscriptData(for episode: Episode, token: UUID) async {
         let key = episode.key
+        let length = max(duration, episode.duration)
         var stored: StoredTranscript?
         if episode.hasLocalTranscript {
-            stored = await Task.detached(priority: .utility) { TranscriptStore.load(key) }.value
+            stored = await Task.detached(priority: .utility) { TranscriptStore.loadCurrent(key, duration: length) }.value
         }
         guard loadToken == token else { return }
         applyTranscript(stored)
@@ -228,16 +231,35 @@ final class PlayerEngine {
             if rewind > 0 { seek(to: currentTime - rewind) }
         }
         pausedAt = nil
-        current.lastPlayedAt = .now
+        // Touching the episode redraws every list that sorts by it, so only note a new listening session.
+        if (current.lastPlayedAt ?? .distantPast).timeIntervalSinceNow < -600 { current.lastPlayedAt = .now }
+        // Show the new state right away; the player's own status catches up a moment later.
+        isPlaying = true
         player.play()
+        updateNowPlaying()
+        confirmPlaying()
+    }
+
+    /// If the player never started (a broken stream, say), put the button back after a moment.
+    private func confirmPlaying() {
+        let token = loadToken
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard let self, self.loadToken == token, self.isPlaying,
+                  self.player.timeControlStatus == .paused || self.player.currentItem?.status == .failed else { return }
+            self.isPlaying = false
+            self.updateNowPlaying()
+        }
     }
 
     func pause() {
+        isPlaying = false
         player.pause()
         pausedAt = .now
         endPauseTrim()
         restoreVolume()
         savePosition()
+        updateNowPlaying()
     }
 
     func skip(by seconds: Double) {
@@ -407,7 +429,8 @@ final class PlayerEngine {
     private func pauseDetected(_ silent: Bool) {
         let level = min(max(effectiveEffects.trimLevel, 0), 3)
         if silent {
-            guard isPlaying, level > 0, pauseStarted == nil else { return }
+            // A late notice from the audio tap must not restart a player that was just paused.
+            guard isPlaying, player.rate > 0, level > 0, pauseStarted == nil else { return }
             pauseMultiplier = EffectsState.pauseSpeed[level]
             pauseStarted = Date()
             trimmingPause = true
@@ -588,7 +611,9 @@ final class PlayerEngine {
         }
         if autoplay {
             configureSession()
+            isPlaying = true
             player.play()
+            confirmPlaying()
         }
         updateNowPlaying()
 
@@ -665,7 +690,8 @@ final class PlayerEngine {
         }
     }
 
-    private func savePosition() {
+    /// Notes the position now and writes to disk a couple of seconds later, so pausing never waits on a save.
+    private func savePosition(immediately: Bool = false) {
         guard let current, player.currentItem != nil else { return }
         let time = player.currentTime().seconds
         if time.isFinite, time > 0 { current.position = time }
@@ -673,11 +699,20 @@ final class PlayerEngine {
             current.isPlayed = true
             current.position = 0
         }
-        try? context.save()
+        saveTask?.cancel()
+        if immediately {
+            try? context.save()
+            return
+        }
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let self else { return }
+            try? self.context.save()
+        }
     }
 
     func appDidEnterBackground() {
-        savePosition()
+        savePosition(immediately: true)
     }
 
     // MARK: Up next
@@ -763,7 +798,11 @@ final class PlayerEngine {
                 try session.setCategory(.playback, mode: .spokenAudio, policy: .longFormAudio)
                 sessionConfigured = true
             }
-            try session.setActive(true)
+            // Activating is a slow round trip to the audio server; once is enough until something takes it away.
+            if !sessionActive {
+                try session.setActive(true)
+                sessionActive = true
+            }
         } catch {
             print("Audio session error: \(error)")
         }
@@ -780,6 +819,7 @@ final class PlayerEngine {
                 guard let self, let typeRaw, let type = AVAudioSession.InterruptionType(rawValue: typeRaw) else { return }
                 switch type {
                 case .began:
+                    self.sessionActive = false
                     self.savePosition()
                 case .ended:
                     if AVAudioSession.InterruptionOptions(rawValue: optionsRaw).contains(.shouldResume) { self.resume() }
@@ -813,13 +853,19 @@ final class PlayerEngine {
             MainActor.assumeIsolated { self?.tick(time) }
         }
 
-        statusObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
-            let playing = player.timeControlStatus != .paused
-            Task { @MainActor in
-                guard let self, self.isPlaying != playing else { return }
-                self.isPlaying = playing
-                self.updateNowPlaying()
+        // Reads the player's state at the moment it's handled, so a late notice can't flip the button back.
+        statusObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
+            let reconcile: () -> Void = {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    let playing = self.player.timeControlStatus != .paused
+                    guard self.isPlaying != playing else { return }
+                    self.isPlaying = playing
+                    if !playing { self.pausedAt = self.pausedAt ?? .now }
+                    self.updateNowPlaying()
+                }
             }
+            if Thread.isMainThread { reconcile() } else { DispatchQueue.main.async(execute: reconcile) }
         }
     }
 

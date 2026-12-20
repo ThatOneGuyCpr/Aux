@@ -225,13 +225,6 @@ struct MiniPlayer: View {
 
     private var appearance: Appearance { Appearance.shared }
 
-    private var subtitle: String? {
-        guard let current = engine.current else { return nil }
-        if appearance.miniSubtitle == .chapter, let chapter = engine.currentChapter {
-            return chapter.title
-        }
-        return "\(current.showTitle) · \(formatLength(engine.remaining)) left"
-    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -241,26 +234,11 @@ struct MiniPlayer: View {
                 Text(engine.current?.title ?? "Not Playing")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+                MiniSubtitleText()
             }
             Spacer(minLength: 4)
-            if engine.currentAd != nil, engine.adMode != .auto {
-                Button {
-                    engine.skipAd()
-                } label: {
-                    Text("Skip Ad")
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 10)
-                        .frame(height: 28)
-                        .background(Capsule().fill(Color.yellow.opacity(0.9)))
-                        .foregroundStyle(.black)
-                }
-                .buttonStyle(.plain)
+            if !engine.adRanges.isEmpty, engine.adMode == .mark || engine.adMode == .tap {
+                MiniSkipAd()
             }
             Button {
                 engine.togglePlayPause()
@@ -290,18 +268,69 @@ struct MiniPlayer: View {
         .padding(.trailing, 6)
         .overlay(alignment: .bottom) {
             if appearance.miniShowsProgress, engine.duration > 0 {
-                GeometryReader { geo in
-                    Capsule().fill(Color.auxRed)
-                        .frame(width: geo.size.width * min(engine.currentTime / engine.duration, 1), height: 2)
-                }
-                .frame(height: 2)
-                .padding(.horizontal, 14)
-                .accessibilityHidden(true)
+                MiniProgressLine()
+                    .frame(height: 2)
+                    .padding(.horizontal, 14)
+                    .accessibilityHidden(true)
             }
         }
         .contentShape(Rectangle())
         .onTapGesture {
             if engine.current != nil { router.nowPlayingPresented = true }
+        }
+    }
+}
+
+/// Its own view so only this button, not the whole mini player, follows the playback clock.
+private struct MiniSkipAd: View {
+    @Environment(PlayerEngine.self) private var engine
+
+    var body: some View {
+        if engine.currentAd != nil {
+            Button {
+                engine.skipAd()
+            } label: {
+                Text("Skip Ad")
+                    .font(.caption.weight(.bold))
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Capsule().fill(Color.yellow.opacity(0.9)))
+                    .foregroundStyle(.black)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// Show and time left (or the chapter). The only part of the mini player that changes as it plays.
+private struct MiniSubtitleText: View {
+    @Environment(PlayerEngine.self) private var engine
+
+    private var subtitle: String? {
+        guard let current = engine.current else { return nil }
+        if Appearance.shared.miniSubtitle == .chapter, let chapter = engine.currentChapter {
+            return chapter.title
+        }
+        return "\(current.showTitle) · \(formatLength(engine.remaining)) left"
+    }
+
+    var body: some View {
+        if let subtitle {
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+    }
+}
+
+private struct MiniProgressLine: View {
+    @Environment(PlayerEngine.self) private var engine
+
+    var body: some View {
+        let fraction = engine.duration > 0 ? min(engine.currentTime / engine.duration, 1) : 0
+        GeometryReader { geo in
+            Capsule().fill(Color.auxRed).frame(width: geo.size.width * fraction, height: 2)
         }
     }
 }
