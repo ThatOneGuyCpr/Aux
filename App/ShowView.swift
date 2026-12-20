@@ -375,6 +375,20 @@ struct ShowSettingsView: View {
 
                 if !podcast.isAudiobook {
                 Section {
+                    Picker("Ads", selection: Binding(get: { podcast.adMode }, set: {
+                        podcast.adMode = $0
+                        Transcriber.shared.scheduleAutomatic()
+                    })) {
+                        Text("Default (\(AdMode.global.label))").tag(-1)
+                        ForEach(AdMode.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
+                } header: {
+                    Text("Ads")
+                } footer: {
+                    Text("Keep Ads for shows you want to support. Mark shows ad reads on the scrubber; Skip on Tap adds a Skip Ad button; Skip Automatically jumps past them. Ads are found from ad chapters and from transcripts, which Aux makes on your iPhone for downloaded episodes.")
+                }
+
+                Section {
                     Stepper(value: Binding(get: { podcast.skipIntro }, set: { podcast.skipIntro = $0 }), in: 0...300, step: 5) {
                         LabeledContent("Skip Intro", value: secondsLabel(podcast.skipIntro))
                     }

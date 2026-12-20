@@ -156,6 +156,20 @@ struct EpisodeActions: View {
         } else if !downloads.isDownloading(episode) && !episode.isBook {
             Button("Download", systemImage: "arrow.down.circle") { downloads.download(episode) }
         }
+        if Transcriber.canTranscribe(episode) {
+            if let phase = Transcriber.shared.phase(episode) {
+                if case .failed = phase {
+                    Button("Transcribe Again", systemImage: "waveform.and.magnifyingglass") { Transcriber.shared.request(episode) }
+                } else {
+                    Button("Stop Transcribing", systemImage: "xmark.circle") { Transcriber.shared.cancel(episode) }
+                        .disabled(phase != .queued)
+                }
+            } else if episode.hasLocalTranscript {
+                Button("Delete Transcript", systemImage: "text.badge.xmark", role: .destructive) { Transcriber.shared.delete(episode) }
+            } else if episode.transcriptURL == nil {
+                Button("Transcribe on iPhone", systemImage: "waveform.and.magnifyingglass") { Transcriber.shared.request(episode) }
+            }
+        }
         if showGoToShow, let podcast = episode.podcast {
             Divider()
             Button(podcast.isAudiobook ? "Go to Book" : "Go to Show", systemImage: podcast.isAudiobook ? "book" : "square.stack") {

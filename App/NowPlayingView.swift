@@ -117,6 +117,12 @@ struct NowPlayingView: View {
                 moreMenu(episode)
             }
 
+            if (!engine.adRanges.isEmpty && engine.adMode != .keep) || engine.adNotice != nil {
+                AdBanner()
+                    .padding(.top, 14)
+                    .padding(.bottom, -12)
+            }
+
             Scrubber(chapterTitle: engine.currentChapter?.title) { showingChapters = true }
                 .padding(.top, 22)
 
@@ -202,8 +208,8 @@ struct NowPlayingView: View {
             Button { showingTranscript = true } label: {
                 Image(systemName: button.icon).font(.title3)
             }
-            .disabled(episode.transcriptURL == nil)
-            .opacity(episode.transcriptURL == nil ? 0.35 : 1)
+            .disabled(!Transcriber.canTranscribe(episode) && episode.transcriptURL == nil)
+            .opacity(episode.transcriptURL == nil && !episode.hasLocalTranscript ? 0.55 : 1)
             .accessibilityLabel("Transcript")
         case .airplay:
             AirPlayButton().frame(width: 44, height: 44)
@@ -336,6 +342,38 @@ private struct NowPlayingBackground: View {
 
 // MARK: Scrubber
 
+/// "Ad" with a Skip button while an ad plays, or a note after one is skipped automatically.
+private struct AdBanner: View {
+    @Environment(PlayerEngine.self) private var engine
+
+    var body: some View {
+        Group {
+            if let ad = engine.currentAd, engine.adMode != .auto {
+                HStack(spacing: 10) {
+                    Label("Ad · \(Int(max(ad.end - engine.currentTime, 0)))s left", systemImage: "megaphone.fill")
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.yellow)
+                    Spacer(minLength: 0)
+                    Button("Skip Ad") { engine.skipAd() }
+                        .font(.subheadline.weight(.bold))
+                        .padding(.horizontal, 14)
+                        .frame(height: 32)
+                        .background(Capsule().fill(.yellow))
+                        .foregroundStyle(.black)
+                }
+            } else if let notice = engine.adNotice {
+                Label(notice, systemImage: "forward.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.yellow)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(height: 32)
+        .animation(.easeInOut(duration: 0.2), value: engine.currentAd?.id)
+        .animation(.easeInOut(duration: 0.2), value: engine.adNotice)
+    }
+}
+
 private struct Scrubber: View {
     @Environment(PlayerEngine.self) private var engine
     let chapterTitle: String?
@@ -361,6 +399,14 @@ private struct Scrubber: View {
                                 .fill(Color.black.opacity(0.45))
                                 .frame(width: 2, height: height)
                                 .offset(x: width * min(chapter.start / duration, 1) - 1)
+                        }
+                        if engine.adMode != .keep {
+                            ForEach(engine.adRanges) { ad in
+                                Rectangle()
+                                    .fill(Color.yellow.opacity(0.8))
+                                    .frame(width: max(width * ad.length / duration, 3), height: height)
+                                    .offset(x: width * min(ad.start / duration, 1))
+                            }
                         }
                     }
                 }
@@ -517,7 +563,11 @@ private struct ChaptersSheet: View {
                         }
                     }
                 } footer: {
-                    Text("Tap a circle to skip that chapter in this episode. Chapters labeled as ads can be skipped everywhere in Settings > Playback.")
+                    if engine.chapters.contains(where: \.generated) {
+                        Text("Aux made these chapters from the transcript, so the names are rough. Tap a circle to skip a chapter in this episode.")
+                    } else {
+                        Text("Tap a circle to skip that chapter in this episode. Ads are handled in Settings > Playback and each show's settings.")
+                    }
                 }
             }
             .navigationTitle("Chapters")
@@ -592,6 +642,9 @@ private struct TranscriptView: View {
     @State private var cues: [TranscriptCue] = []
     @State private var error: String?
     @State private var follow = true
+    @State private var missing = false
+    @State private var fromDevice = false
+    private var transcriber: Transcriber { .shared }
 
     private var activeID: Int? {
         guard engine.isCurrent(episode) else { return nil }
@@ -603,11 +656,17 @@ private struct TranscriptView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {
-                        if cues.isEmpty && error == nil {
+                        if missing {
+                            TranscribePrompt(episode: episode)
+                        } else if cues.isEmpty && error == nil {
                             ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                         }
                         if let error {
                             Text(error).foregroundStyle(.secondary)
+                        }
+                        if fromDevice, !cues.isEmpty {
+                            Label("Transcribed on your iPhone, so expect a few mistakes.", systemImage: "iphone")
+                                .font(.footnote).foregroundStyle(.secondary)
                         }
                         ForEach(cues) { cue in
                             VStack(alignment: .leading, spacing: 4) {
@@ -648,18 +707,72 @@ private struct TranscriptView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
-        .task {
-            guard let url = episode.transcriptURL else {
-                error = "This episode has no transcript."
+        .task(id: transcriber.savedCount) { await load() }
+    }
+
+    /// The show's own transcript first, then one saved on the phone, otherwise an offer to make one.
+    private func load() async {
+        error = nil
+        if let url = episode.transcriptURL, let loaded = try? await TranscriptLoader.load(url: url, type: episode.transcriptType),
+           !loaded.isEmpty {
+            cues = loaded
+            missing = false
+            Transcriber.shared.keepFeedTranscript(loaded, for: episode)
+            return
+        }
+        if episode.hasLocalTranscript {
+            let key = episode.key
+            if let stored = await Task.detached(priority: .userInitiated, operation: { TranscriptStore.load(key) }).value {
+                cues = stored.cues
+                fromDevice = stored.source == "device"
+                missing = false
                 return
             }
-            do {
-                cues = try await TranscriptLoader.load(url: url, type: episode.transcriptType)
-                if cues.isEmpty { error = "The transcript is empty." }
-            } catch {
-                self.error = "Couldn't load the transcript."
+        }
+        missing = true
+    }
+}
+
+/// Offers to transcribe an episode on the phone, and shows how it's going.
+struct TranscribePrompt: View {
+    let episode: Episode
+    private var transcriber: Transcriber { .shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let phase = transcriber.phase(episode) {
+                switch phase {
+                case .failed(let message):
+                    Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                    Button("Try Again") { transcriber.request(episode) }
+                        .buttonStyle(.borderedProminent)
+                case .transcribing(let progress):
+                    Text(phase.label).font(.headline)
+                    ProgressView(value: progress)
+                    Text("Keep Aux open or playing while it works. Long episodes take a few minutes.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                default:
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text(phase.label).font(.headline)
+                    }
+                }
+            } else if Transcriber.canTranscribe(episode) {
+                Text("No transcript yet").font(.headline)
+                Text("Aux can transcribe this episode on your iPhone. It also finds chapters and ad reads, and makes the episode searchable.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Button {
+                    transcriber.request(episode)
+                } label: {
+                    Label("Transcribe on iPhone", systemImage: "waveform.and.magnifyingglass")
+                }
+                .buttonStyle(.borderedProminent)
+            } else {
+                Text("Audiobooks can't be transcribed yet.").foregroundStyle(.secondary)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 20)
     }
 }
 

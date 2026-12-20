@@ -102,6 +102,7 @@ final class DownloadManager {
         if let episode = try? context.fetch(descriptor).first {
             episode.localFileName = fileName
             try? context.save()
+            Transcriber.shared.scheduleAutomatic()
         }
     }
 

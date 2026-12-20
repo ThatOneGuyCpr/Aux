@@ -399,6 +399,14 @@ struct SettingsView: View {
             Form {
                 Section {
                     NavigationLink {
+                        StatsView()
+                    } label: {
+                        Label("Listening Stats", systemImage: "chart.bar.xaxis")
+                    }
+                }
+
+                Section {
+                    NavigationLink {
                         AppearanceSettingsView()
                     } label: {
                         Label("Appearance", systemImage: "paintbrush")

@@ -58,6 +58,10 @@ final class PlayerEngine {
     private(set) var hasVideo = false
     /// True while trim silence is speeding through a pause.
     private(set) var trimmingPause = false
+    /// Ad reads found in this episode's chapters or transcript.
+    private(set) var adRanges: [AdRange] = []
+    /// A short note after an ad is skipped automatically.
+    private(set) var adNotice: String?
     private(set) var sleepTimer: SleepTimer = .off
 
     static let speeds: [Float] = [0.8, 1.0, 1.2, 1.5, 1.8, 2.0]
@@ -70,6 +74,9 @@ final class PlayerEngine {
     @ObservationIgnored private var artwork: MPMediaItemArtwork?
     @ObservationIgnored private var sessionConfigured = false
     @ObservationIgnored private var ticks = 0
+    @ObservationIgnored private var skippedAds: Set<Int> = []
+    @ObservationIgnored private var lastStatTick: Date?
+    @ObservationIgnored private var lastStatPosition: Double = 0
     @ObservationIgnored private var loadToken = UUID()
     @ObservationIgnored private var pausedAt: Date?
     @ObservationIgnored private var outroHandled = false
@@ -121,6 +128,59 @@ final class PlayerEngine {
     }
 
     // MARK: Derived state
+
+    var adMode: AdMode { AdMode.effective(for: current?.podcast) }
+
+    /// The ad playing right now, unless ads are kept for this show.
+    var currentAd: AdRange? {
+        guard adMode != .keep else { return nil }
+        return adRanges.first { currentTime >= $0.start && currentTime < $0.end - 1 }
+    }
+
+    func skipAd() {
+        guard let ad = currentAd else { return }
+        skippedAds.insert(ad.id)
+        ListeningStats.shared.addAdSkip(ad.end - currentTime)
+        seek(to: ad.end)
+    }
+
+    /// Ads from ad-labeled chapters plus any the transcript turned up; generated chapters when the show has none.
+    private func applyTranscript(_ stored: StoredTranscript?) {
+        if let stored, !stored.chapters.isEmpty, chapters.isEmpty || chapters.allSatisfy(\.generated) {
+            chapters = stored.chapters.enumerated().map { Chapter(id: $0.offset, start: $0.element.start, title: $0.element.title, generated: true) }
+        }
+        var ranges = stored?.ads ?? []
+        let real = chapters.filter { !$0.generated }
+        for (index, chapter) in real.enumerated() where PlaybackSettings.looksLikeAd(chapter.title) {
+            let end = index + 1 < real.count ? real[index + 1].start : duration
+            if end > chapter.start { ranges.append(AdRange(start: chapter.start, end: end, reason: "Ad chapter")) }
+        }
+        var merged: [AdRange] = []
+        for range in ranges.sorted(by: { $0.start < $1.start }) {
+            if let last = merged.last, range.start <= last.end {
+                merged[merged.count - 1].end = max(last.end, range.end)
+            } else {
+                merged.append(range)
+            }
+        }
+        adRanges = merged
+    }
+
+    private func loadTranscriptData(for episode: Episode, token: UUID) async {
+        let key = episode.key
+        var stored: StoredTranscript?
+        if episode.hasLocalTranscript {
+            stored = await Task.detached(priority: .utility) { TranscriptStore.load(key) }.value
+        }
+        guard loadToken == token else { return }
+        applyTranscript(stored)
+    }
+
+    /// Called when a transcript finishes, so the episode playing now picks up its chapters and ads.
+    func transcriptSaved(_ stored: StoredTranscript) {
+        guard current?.key == stored.key else { return }
+        applyTranscript(stored)
+    }
 
     var currentChapter: Chapter? {
         chapters.last { $0.start <= currentTime + 0.5 }
@@ -365,6 +425,7 @@ final class PlayerEngine {
         // Wall time spent in the pause at the faster speed, against the time it would have taken.
         let saved = Date().timeIntervalSince(started) * Double(pauseMultiplier - 1)
         UserDefaults.standard.set(PlaybackSettings.timeSaved + saved, forKey: PlaybackSettings.timeSavedKey)
+        ListeningStats.shared.addSilence(saved)
     }
 
     // MARK: Headphone buttons
@@ -403,8 +464,7 @@ final class PlayerEngine {
 
     func isSkipped(_ chapter: Chapter, in episode: Episode) -> Bool {
         let marks = episode.skippedChapters.split(separator: ",").compactMap { Int($0) }
-        if marks.contains(Int(chapter.start)) { return true }
-        return PlaybackSettings.skipAdChapters && PlaybackSettings.looksLikeAd(chapter.title)
+        return marks.contains(Int(chapter.start))
     }
 
     func toggleSkip(_ chapter: Chapter, in episode: Episode) {
@@ -453,6 +513,10 @@ final class PlayerEngine {
 
         current = episode
         chapters = []
+        adRanges = []
+        adNotice = nil
+        skippedAds = []
+        lastStatTick = nil
         artwork = nil
         pausedAt = nil
         outroHandled = false
@@ -539,7 +603,10 @@ final class PlayerEngine {
         }
         Task {
             let found = await ChapterLoader.load(jsonURL: chaptersURL, asset: item.asset)
-            if loadToken == token { chapters = found }
+            guard loadToken == token else { return }
+            chapters = found
+            await loadTranscriptData(for: episode, token: token)
+            if autoplay { Transcriber.shared.scheduleAutomatic() }
         }
     }
 
@@ -560,6 +627,7 @@ final class PlayerEngine {
 
     private func finishedCurrent() {
         guard let finished = current else { return }
+        ListeningStats.shared.recordFinish(feedURL: finished.feedURL)
         finished.isPlayed = true
         finished.isNew = false
         finished.position = 0
@@ -759,6 +827,16 @@ final class PlayerEngine {
         guard time.isNumeric, player.currentItem != nil else { return }
         currentTime = time.seconds
         ticks += 1
+        recordListening(at: time.seconds)
+        // Ads: skip on their own when the show is set to, once per ad (seek back to hear one).
+        if isPlaying, adMode == .auto, let ad = currentAd, !skippedAds.contains(ad.id) {
+            skippedAds.insert(ad.id)
+            let length = ad.end - currentTime
+            ListeningStats.shared.addAdSkip(length)
+            seek(to: ad.end)
+            let seconds = Int(length.rounded())
+            showAdNotice(seconds < 90 ? "Skipped a \(seconds)-second ad" : "Skipped a \(seconds / 60)-minute ad")
+        }
         if ticks % 20 == 0, isPlaying {
             current?.position = currentTime
         }
@@ -792,6 +870,29 @@ final class PlayerEngine {
             outroHandled = true
             player.pause()
             finishedCurrent()
+        }
+    }
+
+    private func recordListening(at position: Double) {
+        let now = Date()
+        if isPlaying, let last = lastStatTick, let episode = current {
+            let wall = now.timeIntervalSince(last)
+            let content = position - lastStatPosition
+            if wall > 0, wall < 3, content > 0, content < 10 {
+                ListeningStats.shared.add(wall: wall, content: content, rate: Double(rate),
+                                          feedURL: episode.feedURL, showTitle: episode.showTitle)
+            }
+        }
+        lastStatTick = isPlaying ? now : nil
+        lastStatPosition = position
+    }
+
+    private func showAdNotice(_ text: String) {
+        adNotice = text
+        let shown = text
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            if adNotice == shown { adNotice = nil }
         }
     }
 

@@ -20,8 +20,11 @@ struct AuxApp: App {
         }
         self.container = container
         let context = container.mainContext
+        AdMode.migrate()
+        let engine = PlayerEngine(context: context)
         _downloads = State(initialValue: DownloadManager(context: context))
-        _engine = State(initialValue: PlayerEngine(context: context))
+        _engine = State(initialValue: engine)
+        Transcriber.shared.configure(container: container, engine: engine)
     }
 
     var body: some Scene {
@@ -163,6 +166,8 @@ struct RootView: View {
             try? await Task.sleep(for: .seconds(1))
             Library.maintain(context: context, downloads: downloads, playingKey: engine.current?.key)
             transfer.autoBackupIfDue(context: context, rate: engine.globalRate)
+            await ListeningStats.shared.seedIfNeeded(container: context.container)
+            Transcriber.shared.scheduleAutomatic()
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -171,9 +176,11 @@ struct RootView: View {
                     await FeedService.refreshIfStale(context: context)
                     Library.maintain(context: context, downloads: downloads, playingKey: engine.current?.key)
                     transfer.autoBackupIfDue(context: context, rate: engine.globalRate)
+                    Transcriber.shared.scheduleAutomatic()
                 }
             case .background:
                 engine.appDidEnterBackground()
+                ListeningStats.shared.save()
             default:
                 break
             }
@@ -242,6 +249,19 @@ struct MiniPlayer: View {
                 }
             }
             Spacer(minLength: 4)
+            if engine.currentAd != nil, engine.adMode != .auto {
+                Button {
+                    engine.skipAd()
+                } label: {
+                    Text("Skip Ad")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 10)
+                        .frame(height: 28)
+                        .background(Capsule().fill(Color.yellow.opacity(0.9)))
+                        .foregroundStyle(.black)
+                }
+                .buttonStyle(.plain)
+            }
             Button {
                 engine.togglePlayPause()
             } label: {

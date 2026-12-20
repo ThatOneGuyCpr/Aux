@@ -149,6 +149,8 @@ struct Chapter: Identifiable, Hashable, Sendable {
     let id: Int
     let start: Double
     let title: String
+    /// Made from the transcript rather than supplied by the show.
+    var generated = false
 }
 
 enum ChapterLoader {

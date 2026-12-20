@@ -52,6 +52,8 @@ final class Podcast {
 
     /// Feeds this show recommends in its podroll, one per line.
     var podrollURLs: String = ""
+    /// AdMode raw value, or -1 to follow the app setting.
+    var adMode: Int = -1
 
     @Relationship(deleteRule: .cascade, inverse: \Episode.podcast)
     var episodes: [Episode] = []
@@ -121,6 +123,8 @@ final class Episode {
     var archivedAt: Date?
     /// Start times (whole seconds) of chapters to skip, comma separated.
     var skippedChapters: String = ""
+    /// A transcript (the feed's or one made on the phone) is saved for search, chapters and ads.
+    var hasLocalTranscript: Bool = false
 
     var podcast: Podcast?
 

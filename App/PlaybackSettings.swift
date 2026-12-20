@@ -7,7 +7,11 @@ struct PlaybackSettingsView: View {
     @AppStorage(PlayerEngine.smartResumeKey) private var smartResume = true
     @AppStorage(PlaybackSettings.trimKey) private var trimLevel = 0
     @AppStorage(PlaybackSettings.boostKey) private var volumeBoost = false
-    @AppStorage(PlaybackSettings.skipAdChaptersKey) private var skipAdChapters = false
+    @AppStorage(AdMode.globalKey) private var adMode = AdMode.tap.rawValue
+    @AppStorage(TranscriptSettings.autoKey) private var autoTranscribe = "ads"
+    @AppStorage(TranscriptSettings.chargingKey) private var onlyWhileCharging = false
+    @State private var transcriptSize = TranscriptStore.totalSize()
+    @State private var confirmDeleteTranscripts = false
     @AppStorage(PlaybackSettings.autoplayKey) private var autoplay = "show"
     @AppStorage(PlaybackSettings.remoteNextKey) private var remoteNext = "skip"
     @AppStorage(PlaybackSettings.remotePreviousKey) private var remotePrevious = "skip"
@@ -45,9 +49,38 @@ struct PlaybackSettingsView: View {
             }
 
             Section {
-                Toggle("Skip Ad Chapters", isOn: $skipAdChapters)
+                Picker("Ads", selection: $adMode) {
+                    ForEach(AdMode.allCases) { Text($0.label).tag($0.rawValue) }
+                }
+            } header: {
+                Text("Ads")
             } footer: {
-                Text("Skips chapters a show has labeled as an ad, sponsor or promo. To skip any chapter, tap its circle in Now Playing's chapter list.")
+                Text("How ad reads are handled unless a show says otherwise (Show Settings > Ads). Aux finds them from chapters labeled as ads and from transcripts: promo codes, \"brought to you by\", sponsor sites. It won't catch every ad, and the start or end can be a few seconds off.")
+            }
+
+            Section {
+                Picker("Transcribe Automatically", selection: $autoTranscribe) {
+                    Text("Off").tag("off")
+                    Text("For Ad Handling").tag("ads")
+                    Text("All Downloads").tag("all")
+                }
+                Toggle("Only While Charging", isOn: $onlyWhileCharging)
+                if transcriptSize > 0 {
+                    Button("Delete All Transcripts (\(ByteCountFormatter.string(fromByteCount: transcriptSize, countStyle: .file)))",
+                           role: .destructive) { confirmDeleteTranscripts = true }
+                }
+            } header: {
+                Text("Transcripts")
+            } footer: {
+                Text("Aux transcribes unplayed downloads on your iPhone (and the episode playing, for shows that skip ads). For Ad Handling only does shows that mark or skip ads. It works while Aux is open or playing, and pauses in Low Power Mode. Any episode can be transcribed from its menu or the Transcript button.")
+            }
+            .confirmationDialog("Delete all saved transcripts?", isPresented: $confirmDeleteTranscripts, titleVisibility: .visible) {
+                Button("Delete Transcripts", role: .destructive) {
+                    Transcriber.shared.deleteAll()
+                    transcriptSize = 0
+                }
+            } message: {
+                Text("Search, generated chapters and ad finding go away for those episodes until they're transcribed again.")
             }
 
             Section {

@@ -9,7 +9,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.8.1"
+    MARKETING_VERSION: "0.9.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Manual
     DEVELOPMENT_TEAM: ""
@@ -32,6 +32,7 @@ targets:
         UIUserInterfaceStyle: Dark
         # Keeps audio running when the phone locks or the app is backgrounded.
         UIBackgroundModes: [audio]
+        NSSpeechRecognitionUsageDescription: Aux transcribes episodes on your iPhone so you can read along, search them, and skip ads.
         # Plenty of podcast feeds and enclosures are still plain http.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true

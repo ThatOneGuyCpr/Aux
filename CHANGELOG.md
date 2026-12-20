@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.0
+
+Transcripts, ads and stats.
+
+- On-device transcripts (#46): any episode without a transcript can be transcribed on your iPhone, from the Transcript button or the episode's menu. Aux uses iOS 26's speech model; nothing leaves the phone. Shows that ship their own transcript still use theirs
+- Transcribe automatically: unplayed downloads get transcribed in the background while Aux is open or playing (Settings > Playback > Transcripts). By default only for shows that mark or skip ads; it can do every download, only while charging, or nothing. It pauses in Low Power Mode
+- Search what was said (#47): the Search tab now looks inside every saved transcript. Tap a line to play from that moment
+- Generated chapters (#12): episodes with no chapters get them from the transcript, split where the subject changes and named from what's discussed
+- Ad handling (#50): ad reads are found from ad-labeled chapters and from transcript cues (promo codes, "brought to you by", sponsor sites). Each show can Keep Ads, Mark them on the scrubber, Skip on Tap (a Skip Ad button in Now Playing and the mini player) or Skip Automatically. The app default is Skip on Tap; 0.7's Skip Ad Chapters switch carries over as Skip Automatically
+- Listening Stats (#41): Settings > Listening Stats shows time listened by week, month, year or all time, top shows, episodes finished, time saved by speed, Trim Silence and skipped ads, and when in the day you listen
+- Year in review (#42): a full-screen recap of your year with your top show, top five, biggest month and time saved, plus a card to share
+- Listening from before this update is estimated from the episodes you'd finished
+- Backups now include each show's ad setting
+
 ## 0.8.1
 
 - Fixed the pause when opening Browse. For You was reading your whole library on the main thread every time; that now happens in the background, and at most every couple of minutes. Show pages load More Like This the same way

@@ -269,6 +269,7 @@ struct SearchView: View {
     @State private var query = ""
     @State private var results: [StoreShow] = []
     @State private var episodeMatches: [Episode] = []
+    @State private var transcriptHits: [TranscriptHit] = []
     @State private var searching = false
     @State private var error: String?
     @State private var addingFeed = false
@@ -325,6 +326,17 @@ struct SearchView: View {
                     }
                 }
             }
+            if !transcriptHits.isEmpty {
+                Section {
+                    ForEach(transcriptHits) { hit in
+                        TranscriptHitRow(hit: hit, term: trimmed)
+                    }
+                } header: {
+                    Text("Said in Episodes")
+                } footer: {
+                    Text("Searches every transcript Aux has saved. Tap one to play from that moment.")
+                }
+            }
             if !results.isEmpty {
                 Section("Shows") {
                     ForEach(results) { show in
@@ -342,20 +354,21 @@ struct SearchView: View {
                                        description: Text("Find shows by name, or paste an RSS link to add it."))
             } else if searching && results.isEmpty {
                 ProgressView()
-            } else if let error, results.isEmpty, localMatches.isEmpty, episodeMatches.isEmpty, !looksLikeFeed {
+            } else if let error, results.isEmpty, localMatches.isEmpty, episodeMatches.isEmpty, transcriptHits.isEmpty, !looksLikeFeed {
                 ContentUnavailableView("Search Failed", systemImage: "wifi.exclamationmark", description: Text(error))
-            } else if !searching, results.isEmpty, localMatches.isEmpty, episodeMatches.isEmpty, !looksLikeFeed {
+            } else if !searching, results.isEmpty, localMatches.isEmpty, episodeMatches.isEmpty, transcriptHits.isEmpty, !looksLikeFeed {
                 ContentUnavailableView.search(text: trimmed)
             }
         }
         .navigationTitle("Search")
-        .searchable(text: $query, prompt: "Shows and RSS links")
+        .searchable(text: $query, prompt: "Shows, episodes and what was said")
         .autocorrectionDisabled()
         .task(id: trimmed) {
             addError = nil
             guard !trimmed.isEmpty, !looksLikeFeed else {
                 results = []
                 episodeMatches = []
+                transcriptHits = []
                 searching = false
                 return
             }
@@ -363,6 +376,10 @@ struct SearchView: View {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
             episodeMatches = searchLibrary(trimmed)
+            let term = trimmed
+            let hits = await TranscriptSearch.shared.index.search(term)
+            guard !Task.isCancelled else { return }
+            transcriptHits = hits
             do {
                 let found = try await StoreAPI.search(trimmed)
                 guard !Task.isCancelled else { return }
@@ -400,5 +417,53 @@ struct SearchView: View {
             }
             addingFeed = false
         }
+    }
+}
+
+/// A line from a transcript that matches a search, with the match in bold.
+private struct TranscriptHitRow: View {
+    @Environment(\.modelContext) private var context
+    @Environment(PlayerEngine.self) private var engine
+    let hit: TranscriptHit
+    let term: String
+
+    private var episode: Episode? {
+        let key = hit.key
+        var descriptor = FetchDescriptor<Episode>(predicate: #Predicate { $0.key == key })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    private var highlighted: AttributedString {
+        var text = AttributedString(hit.snippet)
+        if let range = text.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) {
+            text[range].font = .subheadline.weight(.bold)
+            text[range].foregroundColor = .primary
+        }
+        return text
+    }
+
+    var body: some View {
+        Button {
+            guard let episode else { return }
+            if engine.isCurrent(episode) {
+                engine.seek(to: hit.time)
+                if !engine.isPlaying { engine.togglePlayPause() }
+            } else {
+                engine.play(episode, at: hit.time)
+            }
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                ArtworkView(url: episode?.artwork, cornerRadius: 6).frame(width: 44, height: 44)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(hit.episodeTitle).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(highlighted).font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
+                    Text("\(hit.showTitle) · \(formatClock(hit.time))")
+                        .font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(episode == nil)
     }
 }
