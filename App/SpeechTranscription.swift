@@ -74,7 +74,7 @@ enum SpeechTranscription {
             if let last = try await analyzer.analyzeSequence(from: audio) {
                 try await analyzer.finalizeAndFinish(through: last)
             } else {
-                try? await analyzer.cancelAndFinishNow()
+                await analyzer.cancelAndFinishNow()
             }
         } catch {
             collector.cancel()
