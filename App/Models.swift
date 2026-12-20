@@ -50,6 +50,9 @@ final class Podcast {
     var trimLevel: Int = 0
     var volumeBoost: Bool = false
 
+    /// Feeds this show recommends in its podroll, one per line.
+    var podrollURLs: String = ""
+
     @Relationship(deleteRule: .cascade, inverse: \Episode.podcast)
     var episodes: [Episode] = []
 

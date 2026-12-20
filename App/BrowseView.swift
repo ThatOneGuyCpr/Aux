@@ -3,6 +3,7 @@ import SwiftUI
 
 struct BrowseView: View {
     @Environment(Router.self) private var router
+    @Environment(\.modelContext) private var context
     @State private var top: [StoreShow] = []
     @State private var error: String?
     @State private var showingAdd = false
@@ -10,6 +11,8 @@ struct BrowseView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
+                ForYouSection()
+
                 if let featured = top.first {
                     NavigationLink(value: Route.store(featured)) {
                         FeaturedCard(show: featured)
@@ -79,7 +82,10 @@ struct BrowseView: View {
             AddFeedSheet { podcast in router.open(podcast) }
         }
         .task { if top.isEmpty { await load() } }
-        .refreshable { await load() }
+        .refreshable {
+            Task { await Recommender.shared.refresh(context: context) }
+            await load()
+        }
     }
 
     private func load() async {

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+For You.
+
+- For You (#45): a row at the top of Browse, built from the shows you follow and like, how much of each you actually finish, and what you've listened to lately. Shows you've disliked pull similar picks down. Each pick says why it's there: "Because you listen to…", "More from…", "Features…" for a guest who keeps turning up in your shows, or "Popular in…"
+- Recommended by Your Shows: many feeds list the shows their hosts recommend (a podroll). Aux now reads those, and they get their own row
+- Episodes for You: recent episodes from shows you don't follow, picked to sound like what you finish. Play one straight from Browse
+- More Like This on every show page: its podroll, other shows by the same people, and similar shows in its category
+- Long-press any pick to Follow it or mark it Not Interested. Pull down on Browse to rebuild For You
+- Settings > For You turns the episode row and More Like This on or off, and resets hidden shows
+- All of it is worked out on the phone. The first launch rereads your feeds once to pick up podrolls
+
 ## 0.7.0
 
 Better sound.

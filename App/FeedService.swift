@@ -175,17 +175,18 @@ enum FeedService {
     }
 
     static func refreshIfStale(context: ModelContext) async {
-        // 0.4 started saving full show notes. Feeds that haven't changed would answer
-        // "not modified" and never fill them in, so refetch everything once.
-        let notesKey = "auxNotesBackfilled"
-        if !UserDefaults.standard.bool(forKey: notesKey) {
+        // New fields read from feeds (show notes in 0.4, podrolls in 0.8). Unchanged feeds answer
+        // "not modified" and would never fill them in, so refetch everything once per new field.
+        let backfillKey = "auxFeedBackfillVersion"
+        let backfillVersion = 2
+        if UserDefaults.standard.integer(forKey: backfillKey) < backfillVersion {
             let all = (try? context.fetch(FetchDescriptor<Podcast>())) ?? []
             for podcast in all {
                 podcast.etag = nil
                 podcast.lastModified = nil
             }
             await refreshAll(context: context)
-            UserDefaults.standard.set(true, forKey: notesKey)
+            UserDefaults.standard.set(backfillVersion, forKey: backfillKey)
             return
         }
         if let last = lastRefreshAll, Date().timeIntervalSince(last) < 15 * 60 { return }
@@ -281,6 +282,8 @@ enum FeedService {
         if let art = parsed.artworkURL, podcast.artworkURL != art { podcast.artworkURL = art }
         if !parsed.category.isEmpty, podcast.category != parsed.category { podcast.category = parsed.category }
         if podcast.link != parsed.link { podcast.link = parsed.link }
+        let podroll = parsed.podroll.joined(separator: "\n")
+        if podcast.podrollURLs != podroll { podcast.podrollURLs = podroll }
 
         let previousLatest = podcast.latestEpisodeDate
         let markNew = podcast.isSubscribed && previousLatest != nil

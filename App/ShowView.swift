@@ -15,6 +15,7 @@ struct ShowView: View {
     @State private var confirmUnfollow = false
     @State private var refreshError: String?
     @State private var showingSettings = false
+    @AppStorage(ForYouSettings.moreLikeThisKey) private var moreLikeThis = true
 
     private var tint: Color {
         podcast.customTintHex.map { Color(hex: $0) } ?? artworkTint
@@ -42,6 +43,13 @@ struct ShowView: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 14, trailing: 18))
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
+
+            if moreLikeThis, !podcast.isAudiobook {
+                MoreLikeThis(podcast: podcast)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 16, trailing: 18))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
 
             HStack {
                 Text("Episodes").font(.title2.weight(.bold))

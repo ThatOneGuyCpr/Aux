@@ -8,6 +8,8 @@ struct ParsedFeed: Sendable {
     var category = ""
     var link: String?
     var items: [ParsedItem] = []
+    /// Podcasting 2.0 podroll: other shows this show recommends.
+    var podroll: [String] = []
 }
 
 struct ParsedItem: Sendable {
@@ -31,6 +33,7 @@ final class FeedParser: NSObject, XMLParserDelegate {
     private var text = ""
     private var inItem = false
     private var inChannelImage = false
+    private var inPodroll = false
     private var categoryDepth = 0
     private var topCategory = ""
     private var subCategory = ""
@@ -83,6 +86,13 @@ final class FeedParser: NSObject, XMLParserDelegate {
                 }
             }
             categoryDepth += 1
+        case "podcast:podroll" where !inItem:
+            inPodroll = true
+        case "podcast:remoteItem" where inPodroll:
+            let medium = attributes["medium"] ?? "podcast"
+            if medium == "podcast", let url = attributes["feedUrl"], !url.isEmpty, !feed.podroll.contains(url) {
+                feed.podroll.append(url)
+            }
         case "podcast:chapters" where inItem:
             chapters = attributes["url"]
         case "podcast:transcript" where inItem:
@@ -105,6 +115,11 @@ final class FeedParser: NSObject, XMLParserDelegate {
     func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         defer { text = "" }
+
+        if name == "podcast:podroll" {
+            inPodroll = false
+            return
+        }
 
         if name == "itunes:category", !inItem {
             categoryDepth = max(categoryDepth - 1, 0)
