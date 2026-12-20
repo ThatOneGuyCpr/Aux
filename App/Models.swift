@@ -55,6 +55,14 @@ final class Podcast {
     /// AdMode raw value, or -1 to follow the app setting.
     var adMode: Int = -1
 
+    // Audiobooks (0.10).
+    var narrator: String = ""
+    var seriesName: String = ""
+    /// Position in the series; 0 when unknown. A Double so 2.5 novellas fit.
+    var seriesIndex: Double = 0
+    /// Finish-by goal.
+    var goalDate: Date?
+
     @Relationship(deleteRule: .cascade, inverse: \Episode.podcast)
     var episodes: [Episode] = []
 

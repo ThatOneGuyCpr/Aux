@@ -426,6 +426,11 @@ struct SettingsView: View {
                     } label: {
                         Label("For You", systemImage: "sparkles")
                     }
+                    NavigationLink {
+                        BookSettingsView()
+                    } label: {
+                        Label("Audiobooks", systemImage: "books.vertical")
+                    }
                 } footer: {
                     Text("Playback has trim silence, volume boost, skips, autoplay, headphone buttons and the sleep timer. Library has auto-download, cleanup and archive rules.")
                 }

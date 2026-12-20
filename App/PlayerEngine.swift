@@ -98,6 +98,7 @@ final class PlayerEngine {
     static let skipBackKey = "auxSkipBack"
     static let skipForwardKey = "auxSkipForward"
     static let smartResumeKey = "auxSmartResume"
+    static let pausedAtKey = "aux.pausedAt"
     static let skipChoices = [5, 10, 15, 30, 45, 60, 75, 90]
 
     /// Skip lengths from Settings. SF Symbols has matching icons for every choice.
@@ -115,8 +116,21 @@ final class PlayerEngine {
         return saved > 0 ? saved : 1.0
     }
 
+    /// The speed for audiobooks without their own, kept apart from podcasts. Starts out as the podcast speed.
+    var bookRate: Float {
+        let saved = UserDefaults.standard.float(forKey: BookSettings.rateKey)
+        return saved > 0 ? saved : globalRate
+    }
+
     /// True when the playing show has its own speed.
     var usesShowSpeed: Bool { current?.podcast?.customSpeed != nil }
+
+    var isPlayingBook: Bool { current?.podcast?.isAudiobook == true }
+
+    /// After a series book ends: the next unfinished book in that series, to offer.
+    private(set) var nextInSeries: Podcast?
+
+    func dismissSeriesOffer() { nextInSeries = nil }
 
     init(context: ModelContext) {
         self.context = context
@@ -225,9 +239,13 @@ final class PlayerEngine {
             current.isPlayed = false
             seek(to: 0)
         } else if let pausedAt, UserDefaults.standard.object(forKey: Self.smartResumeKey) as? Bool ?? true {
-            // Smart resume: the longer the break, the more context you get back.
+            // Smart resume: the longer the break, the more context you get back. Books get more,
+            // since picking up a story's thread takes longer than a conversation's.
             let away = Date().timeIntervalSince(pausedAt)
-            let rewind: Double = away < 30 ? 0 : away < 300 ? 3 : away < 3600 ? 10 : 20
+            var rewind: Double = away < 30 ? 0 : away < 300 ? 3 : away < 3600 ? 10 : 20
+            if isPlayingBook, BookSettings.longerRewind {
+                rewind = away < 30 ? 0 : away < 300 ? 5 : away < 3600 ? 15 : away < 86_400 ? 30 : 60
+            }
             if rewind > 0 { seek(to: currentTime - rewind) }
         }
         pausedAt = nil
@@ -256,6 +274,7 @@ final class PlayerEngine {
         isPlaying = false
         player.pause()
         pausedAt = .now
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.pausedAtKey)
         endPauseTrim()
         restoreVolume()
         savePosition()
@@ -316,6 +335,8 @@ final class PlayerEngine {
         rate = newRate
         if let podcast = current?.podcast, podcast.customSpeed != nil {
             podcast.customSpeed = newRate
+        } else if isPlayingBook {
+            UserDefaults.standard.set(newRate, forKey: BookSettings.rateKey)
         } else {
             UserDefaults.standard.set(newRate, forKey: Self.rateKey)
         }
@@ -327,7 +348,7 @@ final class PlayerEngine {
     /// Sets the app-wide speed without touching a show's own speed.
     func setGlobalRate(_ newRate: Float) {
         UserDefaults.standard.set(newRate, forKey: Self.rateKey)
-        if !usesShowSpeed { setRate(newRate) }
+        if !usesShowSpeed && !isPlayingBook { setRate(newRate) }
     }
 
     func setSleepTimer(_ timer: SleepTimer) {
@@ -535,6 +556,7 @@ final class PlayerEngine {
         loadToken = token
 
         current = episode
+        nextInSeries = nil
         chapters = []
         adRanges = []
         adNotice = nil
@@ -547,7 +569,7 @@ final class PlayerEngine {
         tapAttached = false
         hasVideo = false
         duration = episode.duration
-        rate = episode.podcast?.customSpeed ?? globalRate
+        rate = episode.podcast?.customSpeed ?? (episode.podcast?.isAudiobook == true ? bookRate : globalRate)
         if episode.isPlayed || (episode.duration > 0 && episode.position > episode.duration - 15) {
             episode.isPlayed = false
             episode.position = 0
@@ -642,6 +664,9 @@ final class PlayerEngine {
         descriptor.fetchLimit = 1
         if let episode = try? context.fetch(descriptor).first {
             load(episode, autoplay: false)
+            // Smart resume still knows how long you've been away after the app was closed.
+            let saved = UserDefaults.standard.double(forKey: Self.pausedAtKey)
+            if saved > 0 { pausedAt = Date(timeIntervalSince1970: saved) }
         }
     }
 
@@ -659,6 +684,9 @@ final class PlayerEngine {
         currentTime = 0
         try? context.save()
 
+        if let book = finished.podcast, book.isAudiobook {
+            nextInSeries = SeriesInfo.next(after: book, context: context)
+        }
         if sleepTimer == .endOfEpisode || sleepTimer == .endOfChapter {
             setSleepTimer(.off)
             return

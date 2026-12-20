@@ -199,6 +199,10 @@ enum BookImporter {
         book.author = meta.author ?? ""
         book.category = "Audiobook"
         book.subscribedAt = .now
+        if let series = SeriesInfo.detect(in: title) ?? meta.album.flatMap({ SeriesInfo.detect(in: $0) }) {
+            book.seriesName = series.name
+            book.seriesIndex = series.index
+        }
         book.episodeCount = 1
         if let art = meta.artwork, let image = UIImage(data: art), let jpeg = image.jpegData(compressionQuality: 0.88) {
             // The embedded cover counts as the book's own artwork, so Reset Look keeps it.
@@ -238,28 +242,109 @@ enum BookImporter {
 
 // MARK: Audiobooks tab
 
+enum BookShelf: String, CaseIterable, Identifiable {
+    case all, listening, notStarted, finished
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .all: "All"
+        case .listening: "Listening"
+        case .notStarted: "Not Started"
+        case .finished: "Finished"
+        }
+    }
+}
+
+enum BookSort: String, CaseIterable, Identifiable {
+    case recent, title, author, series
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .recent: "Recently Played"
+        case .title: "Title"
+        case .author: "Author"
+        case .series: "Series"
+        }
+    }
+}
+
 struct AudiobooksView: View {
     @Environment(\.modelContext) private var context
     @Environment(PlayerEngine.self) private var engine
     @Query(filter: #Predicate<Podcast> { $0.isAudiobook }) private var books: [Podcast]
 
+    @AppStorage("aux.bookShelf") private var shelf: BookShelf = .all
+    @AppStorage("aux.bookSort") private var sort: BookSort = .recent
     @State private var importing = false
     @State private var working = false
     @State private var message: String?
     @State private var deleting: Podcast?
 
-    /// Most recently listened first, then newest added.
-    private var sorted: [Podcast] {
-        books.sorted { a, b in
-            let la = a.episodes.first?.lastPlayedAt ?? a.subscribedAt ?? .distantPast
-            let lb = b.episodes.first?.lastPlayedAt ?? b.subscribedAt ?? .distantPast
-            return la > lb
+    private func state(_ book: Podcast) -> BookShelf {
+        guard let episode = book.episodes.first else { return .notStarted }
+        if episode.isPlayed { return .finished }
+        return episode.position > 1 || episode.lastPlayedAt != nil ? .listening : .notStarted
+    }
+
+    private var shown: [Podcast] {
+        let filtered = shelf == .all ? books : books.filter { state($0) == shelf }
+        switch sort {
+        case .recent:
+            return filtered.sorted { a, b in
+                let la = a.episodes.first?.lastPlayedAt ?? a.subscribedAt ?? .distantPast
+                let lb = b.episodes.first?.lastPlayedAt ?? b.subscribedAt ?? .distantPast
+                return la > lb
+            }
+        case .title:
+            return filtered.sorted { a, b in a.displayTitle.localizedStandardCompare(b.displayTitle) == .orderedAscending }
+        case .author:
+            return filtered.sorted { a, b in
+                let order = authorKey(a).localizedStandardCompare(authorKey(b))
+                return order == .orderedSame ? a.displayTitle.localizedStandardCompare(b.displayTitle) == .orderedAscending
+                                             : order == .orderedAscending
+            }
+        case .series:
+            return filtered.sorted { a, b in
+                let sa = a.seriesName.isEmpty ? "\u{FFFF}" : a.seriesName
+                let sb = b.seriesName.isEmpty ? "\u{FFFF}" : b.seriesName
+                if sa != sb { return sa.localizedStandardCompare(sb) == .orderedAscending }
+                if a.seriesIndex != b.seriesIndex { return a.seriesIndex < b.seriesIndex }
+                return a.displayTitle.localizedStandardCompare(b.displayTitle) == .orderedAscending
+            }
         }
+    }
+
+    /// Sorts by surname: "Ursula K. Le Guin" files under L, roughly.
+    private func authorKey(_ book: Podcast) -> String {
+        let parts = book.author.split(separator: " ")
+        return parts.count > 1 ? (parts.last.map(String.init) ?? "") + " " + book.author : book.author
+    }
+
+    private var seriesCounts: [String: Int] {
+        Dictionary(grouping: books.filter { !$0.seriesName.isEmpty }, by: \.seriesName).mapValues(\.count)
+    }
+
+    private var groups: [(title: String?, books: [Podcast])] {
+        let list = shown
+        guard sort == .series else { return [(nil, list)] }
+        var result: [(title: String?, books: [Podcast])] = []
+        for book in list {
+            let title: String? = book.seriesName.isEmpty ? "Standalone" : book.seriesName
+            if let last = result.last, last.title == title {
+                result[result.count - 1].books.append(book)
+            } else {
+                result.append((title, [book]))
+            }
+        }
+        return result
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                if let next = engine.nextInSeries {
+                    SeriesOfferCard(next: next)
+                }
                 if working || message != nil {
                     HStack(spacing: 10) {
                         if working { ProgressView() }
@@ -283,22 +368,27 @@ struct AudiobooksView: View {
                     }
                     .padding(.top, 60)
                 } else {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 20) {
-                        ForEach(sorted) { book in
-                            NavigationLink(value: Route.podcast(book)) {
-                                BookTile(book: book)
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                if let episode = book.episodes.first {
-                                    Button(engine.isCurrent(episode) && engine.isPlaying ? "Pause" : "Play", systemImage: "play") {
-                                        engine.isCurrent(episode) ? engine.togglePlayPause() : engine.play(episode)
-                                    }
-                                    Button(episode.isPlayed ? "Mark as Unfinished" : "Mark as Finished", systemImage: "checkmark.circle") {
-                                        episode.isPlayed ? engine.markUnplayed(episode) : engine.markPlayed(episode)
-                                    }
+                    Picker("Shelf", selection: $shelf) {
+                        ForEach(BookShelf.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+
+                    if shown.isEmpty {
+                        Text(shelf == .finished ? "No finished books yet." : shelf == .listening ? "Nothing in progress." : "Every book has been started.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity).padding(.top, 40)
+                    }
+                    ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                        if let title = group.title {
+                            Text(title).font(.title3.weight(.bold)).padding(.top, 4)
+                        }
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 20) {
+                            ForEach(group.books) { book in
+                                NavigationLink(value: Route.podcast(book)) {
+                                    BookTile(book: book, seriesCount: seriesCounts[book.seriesName] ?? 0)
                                 }
-                                Button("Delete Book", systemImage: "trash", role: .destructive) { deleting = book }
+                                .buttonStyle(.plain)
+                                .contextMenu { menu(for: book) }
                             }
                         }
                     }
@@ -311,6 +401,21 @@ struct AudiobooksView: View {
         .navigationTitle("Audiobooks")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Sort By", selection: $sort) {
+                        ForEach(BookSort.allCases) { Text($0.label).tag($0) }
+                    }
+                    NavigationLink {
+                        BookSettingsView()
+                    } label: {
+                        Label("Audiobook Settings", systemImage: "gearshape")
+                    }
+                } label: {
+                    Image(systemName: "line.3.horizontal.decrease")
+                }
+                .accessibilityLabel("Sort and settings")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button("Add from Files", systemImage: "plus") { importing = true }
                     .disabled(working)
             }
@@ -322,7 +427,8 @@ struct AudiobooksView: View {
             Task {
                 do {
                     let added = try await BookImporter.importBooks(urls, context: context)
-                    message = added.count == 1 ? "Added \(added[0].title)." : "Added \(added.count) books."
+                    let hint = added.contains { $0.artworkURL == nil || $0.author.isEmpty } ? " Use Find Book Details on its page to fill in a cover or author." : ""
+                    message = (added.count == 1 ? "Added \(added[0].title)." : "Added \(added.count) books.") + hint
                 } catch {
                     message = error.localizedDescription
                 }
@@ -339,11 +445,25 @@ struct AudiobooksView: View {
             Text("This removes the book and its audio from Aux. The original file in Files isn't touched.")
         }
     }
+
+    @ViewBuilder
+    private func menu(for book: Podcast) -> some View {
+        if let episode = book.episodes.first {
+            Button(engine.isCurrent(episode) && engine.isPlaying ? "Pause" : "Play", systemImage: "play") {
+                engine.isCurrent(episode) ? engine.togglePlayPause() : engine.play(episode)
+            }
+            Button(episode.isPlayed ? "Mark as Unfinished" : "Mark as Finished", systemImage: "checkmark.circle") {
+                episode.isPlayed ? engine.markUnplayed(episode) : engine.markPlayed(episode)
+            }
+        }
+        Button("Delete Book", systemImage: "trash", role: .destructive) { deleting = book }
+    }
 }
 
 private struct BookTile: View {
     @Environment(PlayerEngine.self) private var engine
     let book: Podcast
+    var seriesCount = 0
 
     var body: some View {
         let episode = book.episodes.first
@@ -354,8 +474,16 @@ private struct BookTile: View {
                 if !book.author.isEmpty {
                     Text(book.author).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                 }
+                if !book.seriesName.isEmpty, book.seriesIndex > 0 {
+                    Text("Book \(SeriesInfo.formatIndex(book.seriesIndex))\(seriesCount > 1 ? " of \(seriesCount)" : "")")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if let episode {
                     BookProgress(episode: episode).padding(.top, 2)
+                }
+                if book.goalDate != nil, let goal = BookGoal(book: book, engine: engine), !goal.finished {
+                    Label(goal.line, systemImage: "flag.checkered")
+                        .font(.caption2).foregroundStyle(goal.progressToday >= 1 ? Color.green : .secondary).lineLimit(2)
                 }
             }
         }
@@ -394,7 +522,12 @@ struct BookView: View {
     @State private var chapters: [Chapter] = []
     @State private var tint: Color
     @State private var showingSettings = false
+    @State private var showingLookup = false
+    @State private var showingEditor = false
+    @State private var showingGoal = false
     @State private var confirmDelete = false
+    @State private var expandedSummary = false
+    @State private var series: [Podcast] = []
 
     init(book: Podcast) {
         self.book = book
@@ -405,41 +538,32 @@ struct BookView: View {
 
     var body: some View {
         List {
-            VStack(spacing: 14) {
-                ArtworkView(url: book.displayArtwork, cornerRadius: 14)
-                    .frame(width: 230, height: 230)
-                    .shadow(color: .black.opacity(0.4), radius: 24, y: 12)
-                VStack(spacing: 3) {
-                    Text(book.displayTitle).font(.title2.weight(.heavy)).multilineTextAlignment(.center)
-                    if !book.author.isEmpty {
-                        Text(book.author).font(.callout.weight(.medium)).foregroundStyle(Color.auxRed)
-                    }
-                    if let episode {
-                        Text(lengthLine(episode)).font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-                if let episode {
-                    let current = engine.isCurrent(episode)
-                    let playing = current && engine.isPlaying
-                    Button {
-                        current ? engine.togglePlayPause() : engine.play(episode)
-                    } label: {
-                        Label(playing ? "Pause" : (engine.position(of: episode) > 1 ? "Resume" : "Play"),
-                              systemImage: playing ? "pause.fill" : "play.fill")
-                            .font(.body.weight(.bold))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 48)
-                            .background(RoundedRectangle(cornerRadius: 12).fill(Color.auxRed))
-                            .foregroundStyle(.white)
-                    }
-                    .buttonStyle(.plain)
-                    BookProgress(episode: episode)
-                }
+            header
+                .frame(maxWidth: .infinity)
+                .listRowInsets(EdgeInsets(top: 8, leading: 18, bottom: 16, trailing: 18))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+
+            if let next = nextInSeries {
+                SeriesOfferCard(next: next)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 12, trailing: 18))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             }
-            .frame(maxWidth: .infinity)
-            .listRowInsets(EdgeInsets(top: 8, leading: 18, bottom: 16, trailing: 18))
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
+
+            if !book.summary.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(book.summary).font(.subheadline).foregroundStyle(.secondary)
+                        .lineLimit(expandedSummary ? nil : 4)
+                    Button(expandedSummary ? "Less" : "More") { withAnimation { expandedSummary.toggle() } }
+                        .font(.subheadline.weight(.semibold))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color.auxRed)
+                }
+                .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 14, trailing: 18))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+            }
 
             if let episode {
                 EpisodeBookmarks(episode: episode)
@@ -448,23 +572,38 @@ struct BookView: View {
                     .listRowBackground(Color.clear)
             }
 
-            if !chapters.isEmpty, let episode {
+            if series.count > 1 {
                 Section {
-                    ForEach(chapters) { chapter in
-                        let isNow = engine.isCurrent(episode) && engine.currentChapter == chapter
-                        Button {
-                            engine.play(episode, at: chapter.start)
-                        } label: {
-                            HStack {
-                                Text(chapter.title)
-                                    .fontWeight(isNow ? .bold : .regular)
-                                    .foregroundStyle(isNow ? Color.auxRed : Color.primary)
-                                    .lineLimit(2)
+                    ForEach(series) { other in
+                        NavigationLink(value: Route.podcast(other)) {
+                            HStack(spacing: 12) {
+                                ArtworkView(url: other.displayArtwork, cornerRadius: 6).frame(width: 44, height: 44)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(other.displayTitle).font(.subheadline.weight(other.feedURL == book.feedURL ? .bold : .regular))
+                                        .lineLimit(2)
+                                    if other.seriesIndex > 0 {
+                                        Text("Book \(SeriesInfo.formatIndex(other.seriesIndex))").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
                                 Spacer()
-                                Text(formatClock(chapter.start)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                                if other.episodes.first?.isPlayed == true {
+                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.auxRed)
+                                }
                             }
                         }
+                        .disabled(other.feedURL == book.feedURL)
                         .listRowBackground(Color.clear)
+                    }
+                } header: {
+                    Text(book.seriesName).font(.title3.weight(.bold)).foregroundStyle(.primary).textCase(nil)
+                }
+            }
+
+            if !chapters.isEmpty, let episode {
+                Section {
+                    ForEach(Array(chapters.enumerated()), id: \.element.id) { index, chapter in
+                        BookChapterRow(episode: episode, chapter: chapter, number: index + 1)
+                            .listRowBackground(Color.clear)
                     }
                 } header: {
                     Text("\(chapters.count) Chapters").font(.title3.weight(.bold)).foregroundStyle(.primary).textCase(nil)
@@ -478,12 +617,27 @@ struct BookView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Book Settings", systemImage: "slider.horizontal.3") { showingSettings = true }
-                    if let episode {
-                        Button(episode.isPlayed ? "Mark as Unfinished" : "Mark as Finished", systemImage: "checkmark.circle") {
-                            episode.isPlayed ? engine.markUnplayed(episode) : engine.markPlayed(episode)
+                    Section {
+                        Button("Find Book Details", systemImage: "magnifyingglass") { showingLookup = true }
+                        Button("Edit Details and Series", systemImage: "pencil") { showingEditor = true }
+                        Button(book.goalDate == nil ? "Set a Finish-By Goal" : "Change Goal", systemImage: "flag.checkered") {
+                            showingGoal = true
                         }
-                        Button(episode.isStarred ? "Unstar" : "Star", systemImage: "star") { engine.toggleStar(episode) }
+                    }
+                    if BookNotes.count(for: book, context: context) > 0 {
+                        ShareLink(item: BookNotes.text(for: book, chapters: chapters, context: context),
+                                  subject: Text(book.displayTitle)) {
+                            Label("Export Notes", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    Section {
+                        Button("Book Settings", systemImage: "slider.horizontal.3") { showingSettings = true }
+                        if let episode {
+                            Button(episode.isPlayed ? "Mark as Unfinished" : "Mark as Finished", systemImage: "checkmark.circle") {
+                                episode.isPlayed ? engine.markUnplayed(episode) : engine.markPlayed(episode)
+                            }
+                            Button(episode.isStarred ? "Unstar" : "Star", systemImage: "star") { engine.toggleStar(episode) }
+                        }
                     }
                     Button("Delete Book", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } label: {
@@ -493,6 +647,9 @@ struct BookView: View {
             }
         }
         .sheet(isPresented: $showingSettings) { ShowSettingsView(podcast: book) }
+        .sheet(isPresented: $showingLookup) { BookLookupSheet(book: book) }
+        .sheet(isPresented: $showingEditor, onDismiss: loadSeries) { BookDetailsEditor(book: book) }
+        .sheet(isPresented: $showingGoal) { GoalSheet(book: book) }
         .confirmationDialog("Delete \(book.displayTitle)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Book", role: .destructive) {
                 BookImporter.delete(book, context: context, engine: engine)
@@ -504,9 +661,53 @@ struct BookView: View {
         .task {
             if let episode { chapters = await BookAssets.chapters(for: episode) }
         }
+        .task(id: book.seriesName) { loadSeries() }
         .task(id: book.displayArtwork) {
             if let color = await ImageCache.shared.tint(book.displayArtwork) { tint = color }
         }
+    }
+
+    private var header: some View {
+        VStack(spacing: 14) {
+            ArtworkView(url: book.displayArtwork, cornerRadius: 14)
+                .frame(width: 230, height: 230)
+                .background(RoundedRectangle(cornerRadius: 14).fill(.black).shadow(color: .black.opacity(0.4), radius: 24, y: 12))
+            VStack(spacing: 3) {
+                Text(book.displayTitle).font(.title2.weight(.heavy)).multilineTextAlignment(.center)
+                if !book.author.isEmpty {
+                    Text(book.author).font(.callout.weight(.medium)).foregroundStyle(Color.auxRed)
+                }
+                if !book.narrator.isEmpty {
+                    Text("Narrated by \(book.narrator)").font(.footnote).foregroundStyle(.secondary)
+                }
+                if let line = SeriesInfo.label(book, count: series.count) {
+                    Text(line).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                if let episode {
+                    Text(lengthLine(episode)).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if let episode {
+                BookPlayButton(episode: episode)
+                BookProgress(episode: episode)
+                if engine.isCurrent(episode), engine.chapters.count > 1 {
+                    ChapterProgressLine().font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if book.goalDate != nil {
+                BookGoalCard(book: book) { showingGoal = true }
+            }
+        }
+    }
+
+    /// This book's series offer: the next unfinished one, once this one is done.
+    private var nextInSeries: Podcast? {
+        guard episode?.isPlayed == true, !book.seriesName.isEmpty else { return nil }
+        return series.first { $0.seriesIndex > book.seriesIndex && $0.episodes.first?.isPlayed != true }
+    }
+
+    private func loadSeries() {
+        series = SeriesInfo.books(in: book.seriesName, context: context)
     }
 
     private func lengthLine(_ episode: Episode) -> String {
@@ -516,5 +717,80 @@ struct BookView: View {
         if files > 1 { parts.append("\(files) files") }
         if let ext = episode.bookFileURLs.first?.pathExtension.uppercased(), !ext.isEmpty { parts.append(ext) }
         return parts.joined(separator: " · ")
+    }
+}
+
+private struct BookPlayButton: View {
+    @Environment(PlayerEngine.self) private var engine
+    let episode: Episode
+
+    var body: some View {
+        let current = engine.isCurrent(episode)
+        let playing = current && engine.isPlaying
+        Button {
+            current ? engine.togglePlayPause() : engine.play(episode)
+        } label: {
+            Label(playing ? "Pause" : (episode.isPlayed ? "Listen Again" : episode.position > 1 || current ? "Resume" : "Play"),
+                  systemImage: playing ? "pause.fill" : "play.fill")
+                .font(.body.weight(.bold))
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color.auxRed))
+                .foregroundStyle(.white)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// One chapter row. Its own view, so only rows (not the whole page) follow the clock.
+private struct BookChapterRow: View {
+    @Environment(PlayerEngine.self) private var engine
+    let episode: Episode
+    let chapter: Chapter
+    let number: Int
+
+    var body: some View {
+        let isNow = engine.isCurrent(episode) && engine.currentChapter?.id == chapter.id
+        Button {
+            engine.play(episode, at: chapter.start)
+        } label: {
+            HStack(spacing: 10) {
+                Text("\(number)").font(.footnote.monospacedDigit()).foregroundStyle(.secondary).frame(minWidth: 22, alignment: .trailing)
+                Text(chapter.title)
+                    .fontWeight(isNow ? .bold : .regular)
+                    .foregroundStyle(isNow ? Color.auxRed : Color.primary)
+                    .lineLimit(2)
+                Spacer()
+                Text(formatClock(chapter.start)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// Finish-by goal with today's progress. Its own view because the pace moves as the book plays.
+private struct BookGoalCard: View {
+    @Environment(PlayerEngine.self) private var engine
+    let book: Podcast
+    var onTap: () -> Void
+
+    var body: some View {
+        if let goal = BookGoal(book: book, engine: engine) {
+            Button(action: onTap) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(goal.line, systemImage: "flag.checkered").font(.subheadline.weight(.semibold))
+                    if !goal.finished, goal.perDay > 0 {
+                        ProgressCapsule(value: goal.progressToday)
+                            .foregroundStyle(goal.progressToday >= 1 ? Color.green : Color.auxRed)
+                            .frame(height: 4)
+                        Text(goal.progressToday >= 1 ? "Done for today" : "\(formatLength(goal.today)) of \(formatLength(goal.perDay)) today")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color.auxSurface))
+            }
+            .buttonStyle(.plain)
+        }
     }
 }

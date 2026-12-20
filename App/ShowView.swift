@@ -308,11 +308,15 @@ struct ShowSettingsView: View {
         podcast.customTintHex = nil
     }
 
+    /// The speed this show (or book) uses without its own.
+    private var usualRate: Float { podcast.isAudiobook ? engine.bookRate : engine.globalRate }
+
     private var customSpeedOn: Binding<Bool> {
         Binding(get: { podcast.customSpeed != nil }, set: { on in
-            podcast.customSpeed = on ? engine.globalRate : nil
+            let usual = usualRate
+            podcast.customSpeed = on ? usual : nil
             if !on, engine.current?.podcast?.feedURL == podcast.feedURL {
-                engine.setRate(engine.globalRate)
+                engine.setRate(usual)
             }
         })
     }
@@ -341,8 +345,9 @@ struct ShowSettingsView: View {
                     Text("Playback")
                 } footer: {
                     Text(podcast.customSpeed == nil
-                         ? "This show plays at your usual speed (\(formatSpeed(engine.globalRate)))."
-                         : "Changing speed in the player while this show is playing updates this setting.")
+                         ? (podcast.isAudiobook ? "This book plays at your book speed (\(formatSpeed(usualRate)))."
+                                                : "This show plays at your usual speed (\(formatSpeed(usualRate))).")
+                         : "Changing speed in the player while this plays updates this setting.")
                 }
 
                 Section {

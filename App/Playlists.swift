@@ -378,6 +378,8 @@ struct EpisodeBookmarks: View {
     @Environment(PlayerEngine.self) private var engine
     let episode: Episode
     @Query private var bookmarks: [Bookmark]
+    @State private var editing: Bookmark?
+    @State private var draft = ""
 
     init(episode: Episode) {
         self.episode = episode
@@ -397,9 +399,24 @@ struct EpisodeBookmarks: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
+                        Button(mark.note.isEmpty ? "Add Note" : "Edit Note", systemImage: "square.and.pencil") {
+                            draft = mark.note
+                            editing = mark
+                        }
                         Button("Delete", systemImage: "trash", role: .destructive) { context.delete(mark) }
                     }
                 }
+            }
+            .alert("Note at \(formatClock(editing?.time ?? 0))", isPresented: Binding(
+                get: { editing != nil }, set: { if !$0 { editing = nil } }
+            )) {
+                TextField("A quote, a thought", text: $draft, axis: .vertical)
+                Button("Save") {
+                    editing?.note = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    try? context.save()
+                    editing = nil
+                }
+                Button("Cancel", role: .cancel) { editing = nil }
             }
         }
     }

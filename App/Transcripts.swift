@@ -147,6 +147,7 @@ enum AdMode: Int, CaseIterable, Identifiable {
     }
 
     static func effective(for podcast: Podcast?) -> AdMode {
+        if podcast?.isAudiobook == true { return .keep }
         if let podcast, podcast.adMode >= 0, let mode = AdMode(rawValue: podcast.adMode) { return mode }
         return global
     }

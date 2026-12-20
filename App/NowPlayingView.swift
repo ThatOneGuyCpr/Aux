@@ -122,6 +122,12 @@ struct NowPlayingView: View {
                 moreMenu(episode)
             }
 
+            if let next = engine.nextInSeries {
+                SeriesOfferCard(next: next)
+                    .environment(\.colorScheme, .dark)
+                    .padding(.top, 14)
+            }
+
             if (!engine.adRanges.isEmpty && engine.adMode != .keep) || engine.adNotice != nil {
                 AdBanner()
                     .padding(.top, 14)
@@ -194,7 +200,9 @@ struct NowPlayingView: View {
         case .speed:
             Menu {
                 if engine.usesShowSpeed {
-                    Text("Saved for this show only")
+                    Text(engine.isPlayingBook ? "Saved for this book only" : "Saved for this show only")
+                } else if engine.isPlayingBook {
+                    Text("Book speed, kept apart from podcasts")
                 }
                 Picker("Speed", selection: Binding(get: { engine.rate }, set: { engine.setRate($0) })) {
                     ForEach(PlayerEngine.speeds, id: \.self) { speed in
@@ -381,25 +389,57 @@ private struct AdBanner: View {
 
 private struct Scrubber: View {
     @Environment(PlayerEngine.self) private var engine
+    @AppStorage(BookSettings.chapterScrubKey) private var chapterScrub = true
     var onChapterTap: () -> Void
 
     private var chapterTitle: String? { engine.currentChapter?.title }
 
     @State private var dragValue: Double?
 
+    /// For books: the current chapter's span, when scrubbing within the chapter.
+    private var chapterSpan: (index: Int, start: Double, end: Double)? {
+        guard engine.isPlayingBook, engine.chapters.count > 1, let chapter = engine.currentChapter,
+              let index = engine.chapters.firstIndex(of: chapter) else { return nil }
+        let end = index + 1 < engine.chapters.count ? engine.chapters[index + 1].start : engine.duration
+        guard end > chapter.start else { return nil }
+        return (index, chapter.start, end)
+    }
+
     var body: some View {
-        let duration = engine.duration
-        let value = dragValue ?? engine.currentTime
+        let span = chapterSpan
+        let chapterMode = chapterScrub && span != nil
+        let lower = chapterMode ? span!.start : 0
+        let duration = chapterMode ? span!.end - span!.start : engine.duration
+        let value = (dragValue ?? engine.currentTime) - lower
         let fraction = duration > 0 ? min(max(value / duration, 0), 1) : 0
 
         VStack(spacing: 8) {
+            if let span {
+                HStack {
+                    Text("Chapter \(span.index + 1) of \(engine.chapters.count)")
+                    if chapterMode {
+                        Text("· \(formatLength(max(engine.duration - engine.currentTime, 0))) left in book")
+                            .foregroundStyle(.white.opacity(0.5))
+                    }
+                    Spacer()
+                    Button(chapterMode ? "Chapter" : "Book") { chapterScrub.toggle() }
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 9)
+                        .frame(height: 22)
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.5), lineWidth: 1))
+                        .accessibilityLabel(chapterMode ? "Scrubbing the chapter. Switch to the whole book" : "Scrubbing the whole book. Switch to the chapter")
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.7))
+                .buttonStyle(.plain)
+            }
             GeometryReader { geo in
                 let width = geo.size.width
                 let height: CGFloat = dragValue == nil ? 6 : 10
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.22))
                     Capsule().fill(.white.opacity(dragValue == nil ? 0.85 : 1)).frame(width: width * fraction)
-                    if duration > 0 {
+                    if duration > 0, !chapterMode {
                         ForEach(engine.chapters.dropFirst()) { chapter in
                             Rectangle()
                                 .fill(Color.black.opacity(0.45))
@@ -424,7 +464,7 @@ private struct Scrubber: View {
                     DragGesture(minimumDistance: 0)
                         .onChanged { drag in
                             guard duration > 0 else { return }
-                            dragValue = min(max(drag.location.x / width, 0), 1) * duration
+                            dragValue = lower + min(max(drag.location.x / width, 0), 1) * duration
                         }
                         .onEnded { _ in
                             if let dragValue { engine.seek(to: dragValue) }
@@ -438,7 +478,7 @@ private struct Scrubber: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(formatClock(value)).frame(minWidth: 60, alignment: .leading)
                 Spacer(minLength: 4)
-                if let chapterTitle {
+                if let chapterTitle, !chapterTitle.isEmpty {
                     Button(action: onChapterTap) {
                         Text(chapterTitle).lineLimit(1).foregroundStyle(.white.opacity(0.85))
                     }
@@ -452,7 +492,8 @@ private struct Scrubber: View {
         }
         .accessibilityElement()
         .accessibilityLabel("Playback position")
-        .accessibilityValue("\(formatClock(value)) of \(formatClock(duration))")
+        .accessibilityValue(chapterMode ? "\(formatClock(value)) of \(formatClock(duration)) in this chapter"
+                                        : "\(formatClock(value)) of \(formatClock(duration))")
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: engine.skipForward()
@@ -477,14 +518,20 @@ private struct SleepTimerMenu: View {
                     Button("Turn Off Timer", systemImage: "xmark") { engine.setSleepTimer(.off) }
                 }
             }
+            // Books offer the end of the chapter first: it's the natural place to stop a story.
+            if engine.isPlayingBook, !engine.chapters.isEmpty {
+                Section {
+                    Button("End of chapter", systemImage: "book.pages") { engine.setSleepTimer(.endOfChapter) }
+                }
+            }
             Section("Stop playing in") {
                 ForEach([5, 10, 15, 30, 45, 60], id: \.self) { minutes in
                     Button(minutes == 60 ? "1 hour" : "\(minutes) minutes") { engine.setSleepTimer(minutes: minutes) }
                 }
-                if !engine.chapters.isEmpty {
+                if !engine.chapters.isEmpty, !engine.isPlayingBook {
                     Button("End of chapter") { engine.setSleepTimer(.endOfChapter) }
                 }
-                Button("End of episode") { engine.setSleepTimer(.endOfEpisode) }
+                Button(engine.isPlayingBook ? "End of book" : "End of episode") { engine.setSleepTimer(.endOfEpisode) }
             }
         } label: {
             Image(systemName: isActive ? "moon.zzz.fill" : "moon.zzz")

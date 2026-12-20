@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.10.0
+
+Audiobooks.
+
+- Chapter progress (#51): Now Playing shows "Chapter 7 of 32" for books, and the scrubber can cover just the current chapter, with time left in the chapter (tap Chapter or Book above it to switch). The book page shows where you are too
+- Find Book Details (#52): search Apple's audiobook catalog from a book's menu to fill in the cover, title, author, narrator and description. Choose to replace everything or only fill what's missing
+- Series (#53): books pick up a series from their title ("The Expanse, Book 2", "Dune #2", "(Mistborn, Book 1)") or you set it in Edit Details. The book page lists the rest of the series, and when a book ends Aux offers the next unfinished one, in Now Playing, the Audiobooks tab and the book page
+- Shelves (#54): Listening, Not Started and Finished, plus sorting by recently played, title, author (by surname) or series, with series grouped together
+- Book speed (#55): books keep their own default speed, apart from podcasts. Settings > Audiobooks. A book can still have its own
+- The sleep timer offers End of Chapter first while a book plays, and "End of book" instead of "End of episode"
+- Longer rewind (#56): after a break, books back up further than podcasts (up to a minute after a day away). Smart Resume now also remembers how long you've been away after the app is closed
+- Quotes and notes (#57): add or edit a note on any bookmark, and export a book's notes as text, in order, with chapter names
+- Finish-by goals (#58): set a date and the book page shows how much to listen each day, and how much you've done today
+- Fixed the book page redrawing twice a second while its book played, the same slowdown Now Playing had
+- Books no longer get ad handling
+
 ## 0.9.1
 
 Fixes.
