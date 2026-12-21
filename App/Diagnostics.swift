@@ -211,6 +211,7 @@ enum CrashCatcher {
 // MARK: Startup
 
 enum Diagnostics {
+    @MainActor
     static func start(libraryCounts: () -> String) {
         CrashCatcher.install()
         let info = Bundle.main.infoDictionary
@@ -226,6 +227,7 @@ enum Diagnostics {
     }
 
     /// Everything someone would want in a bug report, then the log.
+    @MainActor
     static func report() async -> String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
