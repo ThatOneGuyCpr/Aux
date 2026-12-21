@@ -8,6 +8,7 @@ struct PlaybackSettingsView: View {
     @AppStorage(PlaybackSettings.trimKey) private var trimLevel = 0
     @AppStorage(PlaybackSettings.boostKey) private var volumeBoost = false
     @AppStorage(AdMode.globalKey) private var adMode = AdMode.tap.rawValue
+    @AppStorage(AdMatcher.enabledKey) private var matchRepeats = true
     @AppStorage(TranscriptSettings.autoKey) private var autoTranscribe = "ads"
     @AppStorage(TranscriptSettings.chargingKey) private var onlyWhileCharging = false
     @State private var transcriptSize = TranscriptStore.totalSize()
@@ -52,10 +53,15 @@ struct PlaybackSettingsView: View {
                 Picker("Ads", selection: $adMode) {
                     ForEach(AdMode.allCases) { Text($0.label).tag($0.rawValue) }
                 }
+                Toggle("Match Repeated Ads", isOn: $matchRepeats)
+                    .onChange(of: matchRepeats) { _, on in if !on { FingerprintStore.deleteAll() } }
             } header: {
                 Text("Ads")
             } footer: {
-                Text("How ad reads are handled unless a show says otherwise (Show Settings > Ads). Aux finds them from chapters labeled as ads and from transcripts: promo codes, \"brought to you by\", sponsor sites. It won't catch every ad, and the start or end can be a few seconds off.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("How ad reads are handled unless a show says otherwise (Show Settings > Ads). Aux finds them from chapters labeled as ads and from transcripts: promo codes, \"brought to you by\", sponsor sites. It won't catch every ad, and the start or end can be a few seconds off.")
+                    Text("Match Repeated Ads compares the sound of your downloads and marks stretches that turn up in other episodes or other shows: ads the host's ad server drops in, even ones that never mention a code. Theme music and intros heard in most episodes are left alone. It works on downloads, and a show needs a few downloaded episodes before matches start.")
+                }
             }
 
             Section {
@@ -72,7 +78,7 @@ struct PlaybackSettingsView: View {
             } header: {
                 Text("Transcripts")
             } footer: {
-                Text("Aux transcribes unplayed downloads on your iPhone (and the episode playing, for shows that skip ads). For Ad Handling only does shows that mark or skip ads. It works while Aux is open or playing, and pauses in Low Power Mode. Any episode can be transcribed from its menu or the Transcript button.")
+                Text("Aux transcribes unplayed downloads on your iPhone, plus the episode playing for shows that skip ads (on Wi-Fi, and it stays downloaded so the ad times match). For Ad Handling only does shows that mark or skip ads. It works while Aux is open or playing and pauses in Low Power Mode; repeated-ad matching follows the same settings. Any episode can be transcribed from its menu or the Transcript button.")
             }
             .confirmationDialog("Delete all saved transcripts?", isPresented: $confirmDeleteTranscripts, titleVisibility: .visible) {
                 Button("Delete Transcripts", role: .destructive) {

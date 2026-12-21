@@ -1,4 +1,5 @@
 import AVFoundation
+import ImageIO
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import SwiftUI
@@ -6,21 +7,43 @@ import UIKit
 
 // MARK: Artwork
 
+/// Two sizes of every picture: small for lists and grids, large for big artwork.
+enum ArtworkSize: Int, Sendable {
+    case small = 360
+    case large = 1000
+
+    static func fitting(points: CGFloat) -> ArtworkSize {
+        // At 3x, anything over about 130 points wide needs the large copy.
+        points * 3 > 400 ? .large : .small
+    }
+}
+
 @MainActor
 final class ImageCache {
     static let shared = ImageCache()
 
-    private let images = NSCache<NSString, UIImage>()
+    private let images: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        // About 150 MB of decoded artwork. Without a limit, a big library scrolled once could use
+        // enough memory for iOS to end playback in the background.
+        cache.totalCostLimit = 150_000_000
+        cache.countLimit = 500
+        return cache
+    }()
     private var inFlight: [String: Task<UIImage?, Never>] = [:]
     private var tints: [String: Color] = [:]
 
-    func cached(_ url: String) -> UIImage? {
-        images.object(forKey: url as NSString)
+    private func cacheKey(_ url: String, _ size: ArtworkSize) -> NSString { "\(size.rawValue)|\(url)" as NSString }
+
+    /// The best copy already in memory: the asked-for size, or the large one if that's all there is.
+    func cached(_ url: String, size: ArtworkSize = .small) -> UIImage? {
+        images.object(forKey: cacheKey(url, size)) ?? (size == .small ? images.object(forKey: cacheKey(url, .large)) : nil)
     }
 
-    func image(_ url: String) async -> UIImage? {
-        if let hit = cached(url) { return hit }
-        if let task = inFlight[url] { return await task.value }
+    func image(_ url: String, size: ArtworkSize = .large) async -> UIImage? {
+        if let hit = images.object(forKey: cacheKey(url, size)) { return hit }
+        let flightKey = "\(size.rawValue)|\(url)"
+        if let task = inFlight[flightKey] { return await task.value }
         let task = Task.detached(priority: .userInitiated) { () -> UIImage? in
             guard let source = URL(string: url) else { return nil }
             let data: Data?
@@ -29,25 +52,39 @@ final class ImageCache {
             } else {
                 data = try? await URLSession.shared.data(from: source).0
             }
-            guard let data, let image = UIImage(data: data) else { return nil }
-            let longest = max(image.size.width, image.size.height)
-            guard longest > 900 else { return image }
-            let scale = 900 / longest
-            return await image.byPreparingThumbnail(ofSize: CGSize(width: image.size.width * scale,
-                                                                   height: image.size.height * scale)) ?? image
+            guard let data else { return nil }
+            return Self.downsample(data, maxPixels: size.rawValue)
         }
-        inFlight[url] = task
+        inFlight[flightKey] = task
         let image = await task.value
-        inFlight[url] = nil
-        if let image { images.setObject(image, forKey: url as NSString) }
+        inFlight[flightKey] = nil
+        if let image {
+            let cost = Int(image.size.width * image.scale * image.size.height * image.scale * 4)
+            images.setObject(image, forKey: cacheKey(url, size), cost: cost)
+        }
         return image
+    }
+
+    /// Decodes straight to the needed size. Podcast art is often 3000 px square (36 MB decoded);
+    /// this never holds the full-size picture in memory.
+    nonisolated private static func downsample(_ data: Data, maxPixels: Int) -> UIImage? {
+        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions) else { return UIImage(data: data) }
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels
+        ] as CFDictionary
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return UIImage(data: data) }
+        return UIImage(cgImage: image)
     }
 
     /// A dark color pulled from the artwork, for backgrounds behind it.
     func tint(_ url: String?) async -> Color? {
         guard let url else { return nil }
         if let hit = tints[url] { return hit }
-        guard let image = await image(url) else { return nil }
+        guard let image = await image(url, size: .small) else { return nil }
         let color = await Task.detached { Self.backgroundTint(for: image) }.value
         if let color { tints[url] = color }
         return color
@@ -60,7 +97,7 @@ final class ImageCache {
     /// A bright version of the artwork's color, for the Match Artwork accent.
     /// Nil for gray artwork, where any accent pulled from it would look muddy.
     func accent(_ url: String?) async -> Color? {
-        guard let url, let image = await image(url) else { return nil }
+        guard let url, let image = await image(url, size: .small) else { return nil }
         return await Task.detached { () -> Color? in
             guard let average = Self.averageColor(of: image, in: nil) else { return nil }
             var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
@@ -72,7 +109,7 @@ final class ImageCache {
 
     /// Four dark colors from the artwork's corners, for the animated Now Playing background.
     func palette(_ url: String?) async -> [Color] {
-        guard let url, let image = await image(url) else { return [] }
+        guard let url, let image = await image(url, size: .small) else { return [] }
         return await Task.detached { () -> [Color] in
             let w = image.size.width * image.scale, h = image.size.height * image.scale
             let rects = [CGRect(x: 0, y: h / 2, width: w / 2, height: h / 2), CGRect(x: w / 2, y: h / 2, width: w / 2, height: h / 2),
@@ -115,11 +152,13 @@ struct ArtworkView: View {
     var cornerRadius: CGFloat = 10
 
     @State private var image: UIImage?
+    /// Small until the view turns out to be big, so list thumbnails never decode large copies.
+    @State private var size: ArtworkSize = .small
 
     init(url: String?, cornerRadius: CGFloat = 10) {
         self.url = url
         self.cornerRadius = cornerRadius
-        _image = State(initialValue: url.flatMap { ImageCache.shared.cached($0) })
+        _image = State(initialValue: url.flatMap { ImageCache.shared.cached($0, size: .small) })
     }
 
     var body: some View {
@@ -134,10 +173,14 @@ struct ArtworkView: View {
             }
             .clipShape(.rect(cornerRadius: cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
-            .task(id: url) {
+            .onGeometryChange(for: ArtworkSize.self) { ArtworkSize.fitting(points: $0.size.width) } action: { size = $0 }
+            .task(id: "\(size.rawValue)|\(url ?? "")") {
                 guard let url else { image = nil; return }
-                if let hit = ImageCache.shared.cached(url) { image = hit; return }
-                image = await ImageCache.shared.image(url)
+                if let hit = ImageCache.shared.cached(url, size: size), size == .small || hit.size.width * hit.scale > 500 {
+                    image = hit
+                    return
+                }
+                if let loaded = await ImageCache.shared.image(url, size: size) { image = loaded }
             }
             .accessibilityHidden(true)
     }

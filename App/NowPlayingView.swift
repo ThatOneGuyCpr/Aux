@@ -284,7 +284,7 @@ struct NowPlayingView: View {
             }
             Button("Add Bookmark", systemImage: "bookmark") { startBookmark() }
             Button("Effects", systemImage: "dial.medium") { showingEffects = true }
-            Button("Mark as Played", systemImage: "checkmark.circle") { engine.markPlayed(episode) }
+            Button("Mark as Played", systemImage: "checkmark.circle") { Undoable.markPlayed(episode, engine: engine) }
             if let link = URL(string: episode.link ?? episode.audioURL) {
                 ShareLink(item: link, subject: Text(episode.title)) { Label("Share Episode", systemImage: "square.and.arrow.up") }
             }
@@ -656,7 +656,7 @@ private struct UpNextSheet: View {
                     .onMove { source, destination in engine.moveQueue(ordered, from: source, to: destination) }
                     .onDelete { offsets in
                         let items = ordered
-                        for index in offsets { engine.removeFromQueue(items[index]) }
+                        for index in offsets { Undoable.removeFromQueue(items[index], engine: engine) }
                     }
                 }
             }
@@ -664,7 +664,7 @@ private struct UpNextSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if !ordered.isEmpty { Button("Clear") { engine.clearQueue() } }
+                    if !ordered.isEmpty { Button("Clear") { Undoable.clearQueue(engine: engine) } }
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }

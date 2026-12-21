@@ -62,6 +62,8 @@ final class Podcast {
     var seriesIndex: Double = 0
     /// Finish-by goal.
     var goalDate: Date?
+    /// Fingerprint of the feed as last read.
+    var feedHash: String = ""
 
     @Relationship(deleteRule: .cascade, inverse: \Episode.podcast)
     var episodes: [Episode] = []

@@ -98,7 +98,7 @@ struct ShowView: View {
                     Button("Show Settings", systemImage: "slider.horizontal.3") { showingSettings = true }
                     Button("Refresh", systemImage: "arrow.clockwise") { Task { await refresh(force: true) } }
                     Button("Mark All as Played", systemImage: "checkmark.circle") {
-                        for episode in episodes where !episode.isPlayed { engine.markPlayed(episode) }
+                        Undoable.markAllPlayed(Array(episodes), engine: engine)
                     }
                     if let link = URL(string: podcast.feedURL) {
                         ShareLink(item: link) { Label("Share Feed Link", systemImage: "square.and.arrow.up") }
@@ -123,7 +123,7 @@ struct ShowView: View {
             if stale || episodes.isEmpty { await refresh(force: false) }
         }
         .confirmationDialog("Unfollow \(podcast.displayTitle)?", isPresented: $confirmUnfollow, titleVisibility: .visible) {
-            Button("Unfollow", role: .destructive) { FeedService.unfollow(podcast) }
+            Button("Unfollow", role: .destructive) { Undoable.unfollow(podcast) }
         }
         .sheet(isPresented: $showingSettings) { ShowSettingsView(podcast: podcast) }
     }

@@ -153,7 +153,7 @@ struct ShowsView: View {
             get: { unfollowing != nil }, set: { if !$0 { unfollowing = nil } }
         ), titleVisibility: .visible) {
             Button("Unfollow", role: .destructive) {
-                if let unfollowing { FeedService.unfollow(unfollowing) }
+                if let unfollowing { Undoable.unfollow(unfollowing) }
             }
         }
     }
@@ -180,7 +180,7 @@ private struct ShowBadge: View {
 
     var body: some View {
         let style = Appearance.shared.badgeStyle
-        let count = style == .unplayed ? podcast.recentUnplayedCount : podcast.newCount
+        let count = style == .unplayed ? BadgeCounts.shared.unplayed(podcast) : BadgeCounts.shared.new(podcast)
         if style != .off, count > 0 {
             if style == .dot {
                 HStack(spacing: 5) {
@@ -430,6 +430,16 @@ struct SettingsView: View {
                         BookSettingsView()
                     } label: {
                         Label("Audiobooks", systemImage: "books.vertical")
+                    }
+                    NavigationLink {
+                        PodcastIndexSettingsView()
+                    } label: {
+                        Label("Podcast Index", systemImage: "magnifyingglass")
+                    }
+                    NavigationLink {
+                        DiagnosticsView()
+                    } label: {
+                        Label("Diagnostics", systemImage: "stethoscope")
                     }
                 } footer: {
                     Text("Playback has trim silence, volume boost, skips, autoplay, headphone buttons and the sleep timer. Library has auto-download, cleanup and archive rules.")

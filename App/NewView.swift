@@ -111,10 +111,16 @@ private struct EpisodeFeed<Chips: View>: View {
         self.chips = chips
         switch filter {
         case .new:
-            _episodes = Query(filter: #Predicate<Episode> { $0.isNew && !$0.isPlayed && !$0.isArchived }, sort: \Episode.pubDate, order: .reverse)
+            var descriptor = FetchDescriptor<Episode>(predicate: #Predicate { $0.isNew && !$0.isPlayed && !$0.isArchived },
+                                                      sortBy: [SortDescriptor(\.pubDate, order: .reverse)])
+            descriptor.fetchLimit = 400
+            _episodes = Query(descriptor)
         case .unplayed:
             let cutoff = Calendar.current.date(byAdding: .day, value: -45, to: .now) ?? .distantPast
-            _episodes = Query(filter: #Predicate<Episode> { !$0.isPlayed && !$0.isArchived && $0.pubDate > cutoff }, sort: \Episode.pubDate, order: .reverse)
+            var descriptor = FetchDescriptor<Episode>(predicate: #Predicate { !$0.isPlayed && !$0.isArchived && $0.pubDate > cutoff },
+                                                      sortBy: [SortDescriptor(\.pubDate, order: .reverse)])
+            descriptor.fetchLimit = 400
+            _episodes = Query(descriptor)
         case .starred:
             _episodes = Query(filter: #Predicate<Episode> { $0.isStarred }, sort: \Episode.pubDate, order: .reverse)
         case .history:
@@ -134,7 +140,7 @@ private struct EpisodeFeed<Chips: View>: View {
         }
     }
 
-    private var groups: [(String, [Episode])] {
+    private func groups(_ visible: [Episode]) -> [(String, [Episode])] {
         let calendar = Calendar.current
         let weekAgo = calendar.date(byAdding: .day, value: -7, to: .now) ?? .now
         if filter == .starred { return visible.isEmpty ? [] : [("Starred", visible)] }
@@ -150,6 +156,8 @@ private struct EpisodeFeed<Chips: View>: View {
     }
 
     var body: some View {
+        // Worked out once per update rather than once for the empty check and again for the sections.
+        let visible = self.visible
         List {
             chips
             if visible.isEmpty {
@@ -157,7 +165,7 @@ private struct EpisodeFeed<Chips: View>: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             }
-            ForEach(groups, id: \.0) { title, items in
+            ForEach(groups(visible), id: \.0) { title, items in
                 Section {
                     ForEach(items) { episode in
                         EpisodeRow(episode: episode, showsPodcast: true)
@@ -226,7 +234,7 @@ private struct UpNextList<Chips: View>: View {
             .onMove { source, destination in engine.moveQueue(ordered, from: source, to: destination) }
             .onDelete { offsets in
                 let items = ordered
-                for index in offsets { engine.removeFromQueue(items[index]) }
+                for index in offsets { Undoable.removeFromQueue(items[index], engine: engine) }
             }
         }
         .listStyle(.plain)
@@ -235,7 +243,7 @@ private struct UpNextList<Chips: View>: View {
         .toolbar {
             if !ordered.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Clear") { engine.clearQueue() }
+                    Button("Clear") { Undoable.clearQueue(engine: engine) }
                 }
             }
         }

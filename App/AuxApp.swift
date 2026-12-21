@@ -16,15 +16,24 @@ struct AuxApp: App {
         do {
             container = try ModelContainer(for: Podcast.self, Episode.self, Playlist.self, Bookmark.self)
         } catch {
+            AuxLog.error("Couldn't open the library", error)
             fatalError("Couldn't open the library: \(error)")
         }
         self.container = container
         let context = container.mainContext
+        Diagnostics.start {
+            let shows = (try? context.fetchCount(FetchDescriptor<Podcast>(predicate: #Predicate { $0.isSubscribed }))) ?? 0
+            let episodes = (try? context.fetchCount(FetchDescriptor<Episode>())) ?? 0
+            return "\(shows) shows, \(episodes) episodes"
+        }
         AdMode.migrate()
         let engine = PlayerEngine(context: context)
         _downloads = State(initialValue: DownloadManager(context: context))
         _engine = State(initialValue: engine)
         Transcriber.shared.configure(container: container, engine: engine)
+        AdMatcher.shared.configure(container: container, engine: engine)
+        BadgeCounts.shared.configure(container: container)
+        PendingDeletes.purge()
     }
 
     var body: some Scene {
@@ -128,7 +137,10 @@ struct RootView: View {
     var body: some View {
         @Bindable var router = router
 
-        TabView(selection: $router.tab) {
+        TabView(selection: Binding(get: { router.tab }, set: { tab in
+            HangDetector.shared.note("Opened \(tab)")
+            router.tab = tab
+        })) {
             ForEach(appearance.visibleTabs, id: \.self) { tab in
                 Tab(tab.title, systemImage: tab.icon, value: tab) {
                     tabContent(tab)
@@ -150,6 +162,10 @@ struct RootView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .overlay(alignment: .bottom) {
+            // Above the tab bar and mini player.
+            UndoBar().padding(.bottom, 116)
+        }
         .tabViewBottomAccessory {
             MiniPlayer()
                 .matchedTransitionSource(id: "player", in: playerNamespace)

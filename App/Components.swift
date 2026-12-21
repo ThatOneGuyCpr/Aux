@@ -65,7 +65,7 @@ struct DownloadButton: View {
                 EmptyView()
             } else if episode.isDownloaded {
                 Menu {
-                    Button("Remove Download", systemImage: "trash", role: .destructive) { downloads.remove(episode) }
+                    Button("Remove Download", systemImage: "trash", role: .destructive) { Undoable.removeDownload(episode) }
                 } label: {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.auxRed)
                 }
@@ -117,7 +117,7 @@ struct EpisodeActions: View {
         if !engine.isCurrent(episode) {
             Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { engine.playNext(episode) }
             if episode.inQueue {
-                Button("Remove from Up Next", systemImage: "minus.circle") { engine.removeFromQueue(episode) }
+                Button("Remove from Up Next", systemImage: "minus.circle") { Undoable.removeFromQueue(episode, engine: engine) }
             } else {
                 Button("Add to Up Next", systemImage: "text.badge.plus") { engine.addToQueue(episode) }
             }
@@ -143,16 +143,16 @@ struct EpisodeActions: View {
         }
         if !episode.isBook {
             Button(episode.isArchived ? "Unarchive" : "Archive", systemImage: episode.isArchived ? "tray.and.arrow.up" : "archivebox") {
-                episode.isArchived ? Library.unarchive(episode) : Library.archive(episode)
+                episode.isArchived ? Library.unarchive(episode) : Undoable.archive(episode)
             }
         }
         if episode.isPlayed {
             Button("Mark as Unplayed", systemImage: "circle") { engine.markUnplayed(episode) }
         } else {
-            Button("Mark as Played", systemImage: "checkmark.circle") { engine.markPlayed(episode) }
+            Button("Mark as Played", systemImage: "checkmark.circle") { Undoable.markPlayed(episode, engine: engine) }
         }
         if episode.isDownloaded {
-            Button("Remove Download", systemImage: "trash", role: .destructive) { downloads.remove(episode) }
+            Button("Remove Download", systemImage: "trash", role: .destructive) { Undoable.removeDownload(episode) }
         } else if !downloads.isDownloading(episode) && !episode.isBook {
             Button("Download", systemImage: "arrow.down.circle") { downloads.download(episode) }
         }
@@ -297,12 +297,12 @@ private struct EpisodeSwipeActions: ViewModifier {
             EmptyView()
         case .played:
             Button(episode.isPlayed ? "Unplayed" : "Played", systemImage: episode.isPlayed ? "circle" : "checkmark") {
-                episode.isPlayed ? engine.markUnplayed(episode) : engine.markPlayed(episode)
+                episode.isPlayed ? engine.markUnplayed(episode) : Undoable.markPlayed(episode, engine: engine)
             }
             .tint(.green)
         case .upNext:
             if episode.inQueue {
-                Button("Remove", systemImage: "minus.circle") { engine.removeFromQueue(episode) }.tint(.gray)
+                Button("Remove", systemImage: "minus.circle") { Undoable.removeFromQueue(episode, engine: engine) }.tint(.gray)
             } else if !engine.isCurrent(episode) {
                 Button("Up Next", systemImage: "text.badge.plus") { engine.addToQueue(episode) }.tint(Color.auxRed)
             }
@@ -318,14 +318,14 @@ private struct EpisodeSwipeActions: ViewModifier {
             .tint(.yellow)
         case .download:
             if episode.isDownloaded {
-                Button("Remove", systemImage: "trash") { downloads.remove(episode) }.tint(.gray)
+                Button("Remove", systemImage: "trash") { Undoable.removeDownload(episode) }.tint(.gray)
             } else if !downloads.isDownloading(episode) {
                 Button("Download", systemImage: "arrow.down.circle") { downloads.download(episode) }.tint(.blue)
             }
         case .archive:
             if !episode.isBook {
                 Button(episode.isArchived ? "Unarchive" : "Archive", systemImage: episode.isArchived ? "tray.and.arrow.up" : "archivebox") {
-                    episode.isArchived ? Library.unarchive(episode) : Library.archive(episode)
+                    episode.isArchived ? Library.unarchive(episode) : Undoable.archive(episode)
                 }
                 .tint(.indigo)
             }

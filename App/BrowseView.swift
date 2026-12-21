@@ -268,6 +268,8 @@ struct SearchView: View {
 
     @State private var query = ""
     @State private var results: [StoreShow] = []
+    /// Podcast Index results that Apple's directory didn't have.
+    @State private var indexResults: [StoreShow] = []
     @State private var episodeMatches: [Episode] = []
     @State private var transcriptHits: [TranscriptHit] = []
     @State private var searching = false
@@ -344,6 +346,17 @@ struct SearchView: View {
                     }
                 }
             }
+            if !indexResults.isEmpty {
+                Section {
+                    ForEach(indexResults) { show in
+                        NavigationLink(value: Route.store(show)) { StoreRow(show: show) }
+                    }
+                } header: {
+                    Text("More from Podcast Index")
+                } footer: {
+                    Text("Shows Apple's directory doesn't list.")
+                }
+            }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -354,9 +367,9 @@ struct SearchView: View {
                                        description: Text("Find shows by name, or paste an RSS link to add it."))
             } else if searching && results.isEmpty {
                 ProgressView()
-            } else if let error, results.isEmpty, localMatches.isEmpty, episodeMatches.isEmpty, transcriptHits.isEmpty, !looksLikeFeed {
+            } else if let error, results.isEmpty, indexResults.isEmpty, localMatches.isEmpty, episodeMatches.isEmpty, transcriptHits.isEmpty, !looksLikeFeed {
                 ContentUnavailableView("Search Failed", systemImage: "wifi.exclamationmark", description: Text(error))
-            } else if !searching, results.isEmpty, localMatches.isEmpty, episodeMatches.isEmpty, transcriptHits.isEmpty, !looksLikeFeed {
+            } else if !searching, results.isEmpty, indexResults.isEmpty, localMatches.isEmpty, episodeMatches.isEmpty, transcriptHits.isEmpty, !looksLikeFeed {
                 ContentUnavailableView.search(text: trimmed)
             }
         }
@@ -367,6 +380,7 @@ struct SearchView: View {
             addError = nil
             guard !trimmed.isEmpty, !looksLikeFeed else {
                 results = []
+                indexResults = []
                 episodeMatches = []
                 transcriptHits = []
                 searching = false
@@ -380,6 +394,7 @@ struct SearchView: View {
             let hits = await TranscriptSearch.shared.index.search(term)
             guard !Task.isCancelled else { return }
             transcriptHits = hits
+            async let fromIndex: [StoreShow]? = PodcastIndex.isConfigured ? (try? await PodcastIndex.search(term)) : nil
             do {
                 let found = try await StoreAPI.search(trimmed)
                 guard !Task.isCancelled else { return }
@@ -387,6 +402,13 @@ struct SearchView: View {
                 error = nil
             } catch {
                 if !Task.isCancelled { self.error = error.localizedDescription }
+            }
+            let extra = await fromIndex ?? []
+            guard !Task.isCancelled else { return }
+            let appleTitles = Set(results.map { ($0.name + "|" + $0.artist).lowercased() })
+            indexResults = extra.filter { show in
+                !results.contains { PodcastIndex.sameFeed($0.feedURL, show.feedURL) || ($0.id > 0 && $0.id == show.id) }
+                    && !appleTitles.contains((show.name + "|" + show.artist).lowercased())
             }
             searching = false
         }

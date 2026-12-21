@@ -259,6 +259,7 @@ final class LibraryTransfer {
             autoBackupError = nil
         } catch {
             autoBackupError = "Aux couldn't keep access to that folder. Try another one."
+            AuxLog.error("Backup folder access failed", error)
             return
         }
         backUpNow(context: context, rate: rate)
@@ -302,6 +303,7 @@ final class LibraryTransfer {
         }
         if let problem = writeError ?? coordinationError {
             autoBackupError = "Backup failed: \(problem.localizedDescription)"
+            AuxLog.error("Automatic backup failed", problem)
             return
         }
 

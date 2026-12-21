@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.11.0
+
+Diagnostics, speed, undo, more shows, smarter ad matching.
+
+- Diagnostics (#64): Settings > Diagnostics keeps Aux's own log, since a sideloaded app sends no crash reports. It records failed refreshes and downloads, streams that stall or error, transcription failures, moments the screen froze (with what you'd just done), and crashes (picked up on the next launch). Share it in one tap; it never leaves the phone otherwise
+- Faster with a big library (#65):
+  - Artwork is decoded straight to the size it's shown at. Podcast art is often 3000 pixels square (36 MB in memory each); lists and grids now use a small copy, and the memory used for artwork is capped, so a long scroll can't push iOS to stop playback in the background
+  - Show badges no longer load every episode of every show; counts come from one background query
+  - Refreshing checks eight feeds at a time instead of all at once, skips feeds that haven't changed since last time, and lets the screen breathe between big ones
+  - Archiving and download cleanup run at most every 20 minutes when you come back to the app (and after each refresh), instead of every time
+  - New and Unplayed show the latest 400 episodes
+- Undo (#67): a bar with Undo appears after Mark as Played, Mark All as Played, removing a download, archiving, removing from Up Next, clearing Up Next and unfollowing. A removed download is only deleted once the bar goes away
+- Podcast Index (#69): add a free key in Settings > Podcast Index, and Search shows extra results from that open directory, listing only the shows Apple's directory doesn't have
+- Repeated ads (#70): Aux takes a sound print of downloaded episodes and marks stretches that turn up in other episodes or other shows, which catches ads the host's ad server drops in even when they never say a code. Theme music and intros that sit in the same spot every episode are left alone. Settings > Playback > Ads > Match Repeated Ads
+- Ad times now stay tied to the exact copy of the audio they came from. Shows that insert ads on the fly can serve different ads in each download, so a transcript made from one copy is no longer used to skip around in another. When Aux has to fetch an episode to transcribe it, it keeps that copy as the download so the times line up
+
 ## 0.10.0
 
 Audiobooks.

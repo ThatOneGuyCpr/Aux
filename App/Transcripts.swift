@@ -40,6 +40,8 @@ struct StoredTranscript: Codable, Sendable {
     var chapters: [StoredChapter]
     /// Which version of ad and chapter finding made `ads` and `chapters`. Missing on 0.9.0 transcripts.
     var analysisVersion: Int?
+    /// Size of the audio file transcribed on the phone, to tell whether a later download is the same copy.
+    var audioBytes: Int64?
 
     var isTimed: Bool { segments.contains { $0.start >= 0 } }
 
@@ -551,6 +553,15 @@ final class Transcriber {
             picks.append(episode)
             if picks.count >= 10 { break }
         }
+        // Sound prints for repeated-ad matching: unplayed downloads in shows that mark or skip ads.
+        var printable = FetchDescriptor<Episode>(predicate: #Predicate { $0.localFileName != nil && !$0.isPlayed },
+                                                 sortBy: [SortDescriptor(\.pubDate, order: .reverse)])
+        printable.fetchLimit = 20
+        let printCandidates = ((try? context.fetch(printable)) ?? []).filter {
+            Self.canTranscribe($0) && AdMode.effective(for: $0.podcast) != .keep
+        }
+        AdMatcher.shared.schedule(Array(printCandidates.prefix(10)))
+
         for episode in picks where phases[episode.key] == nil && !queue.contains(where: { $0.key == episode.key }) {
             queue.append((episode.key, true))
             phases[episode.key] = .queued
@@ -576,6 +587,11 @@ final class Transcriber {
         running = false
     }
 
+    private func fail(_ key: String, _ message: String) {
+        phases[key] = .failed(message)
+        AuxLog.warning("Transcription failed for \(episode(key)?.title ?? key): \(message)")
+    }
+
     private func episode(_ key: String) -> Episode? {
         guard let context = container?.mainContext else { return nil }
         var descriptor = FetchDescriptor<Episode>(predicate: #Predicate { $0.key == key })
@@ -589,6 +605,7 @@ final class Transcriber {
         let titles = (episode.title, episode.showTitle)
         var source = "device"
         var segments: [TranscriptSegment] = []
+        var audioBytes: Int64?
 
         // 1. The show's own transcript, if it has a timed one.
         if let url = episode.transcriptURL {
@@ -608,16 +625,17 @@ final class Transcriber {
             var temporary: URL?
             if file == nil {
                 phases[key] = .downloading
-                guard let remote = URL(string: episode.audioURL) else { phases[key] = .failed("No audio to transcribe"); return }
+                guard let remote = URL(string: episode.audioURL) else { fail(key, "No audio to transcribe"); return }
                 do {
                     temporary = try await Self.downloadTemporary(remote)
                     file = temporary
                 } catch {
-                    phases[key] = .failed("Couldn't download the audio")
+                    fail(key, "Couldn't download the audio")
                     return
                 }
             }
             guard let file else { return }
+            audioBytes = AdMatcher.fileSize(file)
             phases[key] = .transcribing(0)
             do {
                 segments = try await Task.detached(priority: .utility) {
@@ -631,22 +649,37 @@ final class Transcriber {
                 }.value
             } catch {
                 if let temporary { try? FileManager.default.removeItem(at: temporary) }
-                phases[key] = .failed((error as? LocalizedError)?.errorDescription ?? "Transcription failed")
+                fail(key, (error as? LocalizedError)?.errorDescription ?? "Transcription failed")
                 return
             }
-            if let temporary { try? FileManager.default.removeItem(at: temporary) }
-            guard !segments.isEmpty else { phases[key] = .failed("No speech found"); return }
+            // Keep the copy that was transcribed as the episode's download, so what plays later is the same
+            // audio the times were worked out from (shows that insert ads on the fly vary them per copy).
+            if let temporary {
+                if let episode = self.episode(key), episode.localFileName == nil {
+                    let name = String(UInt64(bitPattern: Int64(key.hashValue))) + "-\(Int(Date().timeIntervalSince1970))." + temporary.pathExtension
+                    let destination = DownloadPaths.directory.appendingPathComponent(name)
+                    if (try? FileManager.default.moveItem(at: temporary, to: destination)) != nil {
+                        episode.localFileName = name
+                    } else {
+                        try? FileManager.default.removeItem(at: temporary)
+                    }
+                } else {
+                    try? FileManager.default.removeItem(at: temporary)
+                }
+            }
+            guard !segments.isEmpty else { fail(key, "No speech found"); return }
         }
 
         phases[key] = .analyzing
         let finalSegments = segments
         let finalSource = source
+        let finalBytes = audioBytes
         let stored = await Task.detached(priority: .utility) {
             let ads = TranscriptAnalysis.ads(in: finalSegments, duration: duration)
             let chapters = TranscriptAnalysis.chapters(from: finalSegments, duration: duration, ads: ads)
             let transcript = StoredTranscript(key: key, source: finalSource, created: Date(), episodeTitle: titles.0,
                                               showTitle: titles.1, segments: finalSegments, ads: ads, chapters: chapters,
-                                              analysisVersion: TranscriptAnalysis.version)
+                                              analysisVersion: TranscriptAnalysis.version, audioBytes: finalBytes)
             TranscriptStore.save(transcript)
             return transcript
         }.value
@@ -659,6 +692,9 @@ final class Transcriber {
         savedCount += 1
         TranscriptSearch.shared.invalidate()
         engine?.transcriptSaved(stored)
+        if let episode = self.episode(key), AdMode.effective(for: episode.podcast) != .keep {
+            AdMatcher.shared.schedule([episode])
+        }
     }
 
     /// A feed transcript opened in the sheet gets kept too, for search, chapters and ads.

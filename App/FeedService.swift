@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SwiftData
 
@@ -23,7 +24,10 @@ enum FeedFetcher {
         return url.absoluteString
     }
 
-    static func fetch(_ urlString: String, etag: String? = nil, lastModified: String? = nil) async throws -> Outcome {
+    /// `knownHash` is the last copy's fingerprint: feeds without ETags often send the same bytes every time,
+    /// and those are skipped without parsing or touching the library.
+    static func fetch(_ urlString: String, etag: String? = nil, lastModified: String? = nil,
+                      knownHash: String? = nil) async throws -> Outcome {
         guard let url = URL(string: urlString) else { throw FeedError.badURL }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
@@ -36,7 +40,10 @@ enum FeedFetcher {
             if http.statusCode == 304 { return .notModified }
             guard (200..<300).contains(http.statusCode) else { throw FeedError.http(http.statusCode) }
         }
-        let parsed = try FeedParser().parse(data)
+        let hash = SHA256.hash(data: data).prefix(12).map { String(format: "%02x", $0) }.joined()
+        if let knownHash, !knownHash.isEmpty, knownHash == hash { return .notModified }
+        var parsed = try FeedParser().parse(data)
+        parsed.contentHash = hash
         return .feed(parsed,
                      etag: http?.value(forHTTPHeaderField: "ETag"),
                      lastModified: http?.value(forHTTPHeaderField: "Last-Modified"))
@@ -116,9 +123,16 @@ enum FeedService {
     }
 
     static func refresh(_ podcast: Podcast, context: ModelContext, force: Bool = false) async throws {
-        let outcome = try await FeedFetcher.fetch(podcast.feedURL,
+        let outcome: FeedFetcher.Outcome
+        do {
+            outcome = try await FeedFetcher.fetch(podcast.feedURL,
                                                   etag: force ? nil : podcast.etag,
-                                                  lastModified: force ? nil : podcast.lastModified)
+                                                  lastModified: force ? nil : podcast.lastModified,
+                                                  knownHash: force ? nil : podcast.feedHash)
+        } catch {
+            AuxLog.warning("Refresh failed for \(podcast.displayTitle): \(error.localizedDescription)")
+            throw error
+        }
         podcast.lastRefreshed = .now
         if case let .feed(parsed, etag, lastModified) = outcome {
             podcast.etag = etag
@@ -136,30 +150,57 @@ enum FeedService {
     static func refreshAll(context: ModelContext) async {
         let shows = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { $0.isSubscribed }))) ?? []
         guard !shows.isEmpty else { return }
-        let inputs = shows.map { ($0.feedURL, $0.etag, $0.lastModified) }
+        let inputs = shows.map { ($0.feedURL, $0.etag, $0.lastModified, $0.feedHash) }
+        let byURL = Dictionary(shows.map { ($0.feedURL, $0) }, uniquingKeysWith: { first, _ in first })
+        let started = Date()
 
-        let results = await withTaskGroup(of: (String, FeedFetcher.Outcome?).self) { group in
-            for (url, etag, lastModified) in inputs {
-                group.addTask { (url, try? await FeedFetcher.fetch(url, etag: etag, lastModified: lastModified)) }
+        // Eight at a time: a big library shouldn't open a hundred connections at once.
+        let results = await withTaskGroup(of: (String, Result<FeedFetcher.Outcome, Error>).self) { group in
+            var index = 0
+            var collected: [(String, Result<FeedFetcher.Outcome, Error>)] = []
+            while index < inputs.count || !group.isEmpty {
+                while index < inputs.count, index - collected.count < 8 {
+                    let (url, etag, lastModified, hash) = inputs[index]
+                    index += 1
+                    group.addTask {
+                        do {
+                            return (url, .success(try await FeedFetcher.fetch(url, etag: etag, lastModified: lastModified, knownHash: hash)))
+                        } catch {
+                            return (url, .failure(error))
+                        }
+                    }
+                }
+                if let result = await group.next() { collected.append(result) }
             }
-            var collected: [(String, FeedFetcher.Outcome?)] = []
-            for await result in group { collected.append(result) }
             return collected
         }
 
-        for (url, outcome) in results {
-            guard let outcome, let podcast = shows.first(where: { $0.feedURL == url }) else { continue }
-            podcast.lastRefreshed = .now
-            if case let .feed(parsed, etag, lastModified) = outcome {
-                podcast.etag = etag
-                podcast.lastModified = lastModified
-                apply(parsed, to: podcast, context: context)
+        var changed = 0
+        var failed = 0
+        for (url, result) in results {
+            guard let podcast = byURL[url] else { continue }
+            switch result {
+            case .failure(let error):
+                failed += 1
+                AuxLog.warning("Refresh failed for \(podcast.displayTitle): \(error.localizedDescription)")
+            case .success(let outcome):
+                podcast.lastRefreshed = .now
+                if case let .feed(parsed, etag, lastModified) = outcome {
+                    podcast.etag = etag
+                    podcast.lastModified = lastModified
+                    apply(parsed, to: podcast, context: context)
+                    changed += 1
+                    // Give the screen a turn between big feeds.
+                    await Task.yield()
+                }
             }
         }
+        AuxLog.info(String(format: "Refreshed %d shows in %.1fs: %d changed, %d failed", shows.count,
+                           Date().timeIntervalSince(started), changed, failed))
         try? context.save()
         UserDefaults.standard.set(Date(), forKey: lastRefreshKey)
         if let downloads = DownloadManager.current {
-            Library.maintain(context: context, downloads: downloads, playingKey: nil)
+            Library.maintain(context: context, downloads: downloads, playingKey: nil, force: true)
         }
     }
 
@@ -184,6 +225,7 @@ enum FeedService {
             for podcast in all {
                 podcast.etag = nil
                 podcast.lastModified = nil
+                podcast.feedHash = ""
             }
             await refreshAll(context: context)
             UserDefaults.standard.set(backfillVersion, forKey: backfillKey)
@@ -284,6 +326,7 @@ enum FeedService {
         if podcast.link != parsed.link { podcast.link = parsed.link }
         let podroll = parsed.podroll.joined(separator: "\n")
         if podcast.podrollURLs != podroll { podcast.podrollURLs = podroll }
+        if !parsed.contentHash.isEmpty, podcast.feedHash != parsed.contentHash { podcast.feedHash = parsed.contentHash }
 
         let previousLatest = podcast.latestEpisodeDate
         let markNew = podcast.isSubscribed && previousLatest != nil

@@ -93,7 +93,10 @@ final class DownloadManager {
         let wasCancelled = tasks[key] == nil
         clear(key)
         if let error {
-            if !wasCancelled { lastError = error }
+            if !wasCancelled {
+                lastError = error
+                AuxLog.error("Download failed for \(key): \(error)")
+            }
             return
         }
         guard let fileName else { return }

@@ -161,11 +161,16 @@ final class PlayerEngine {
     }
 
     /// Ads from ad-labeled chapters plus any the transcript turned up; generated chapters when the show has none.
+    /// The transcript and repeated-audio finds for the episode playing, kept so either can be updated alone.
+    @ObservationIgnored private var currentTranscript: StoredTranscript?
+    @ObservationIgnored private var repeatRanges: [AdRange] = []
+
     private func applyTranscript(_ stored: StoredTranscript?) {
+        currentTranscript = stored
         if let stored, !stored.chapters.isEmpty, chapters.isEmpty || chapters.allSatisfy(\.generated) {
             chapters = stored.chapters.enumerated().map { Chapter(id: $0.offset, start: $0.element.start, title: $0.element.title, generated: true) }
         }
-        var ranges = stored?.ads ?? []
+        var ranges = (stored?.ads ?? []) + repeatRanges
         let real = chapters.filter { !$0.generated }
         for (index, chapter) in real.enumerated() where PlaybackSettings.looksLikeAd(chapter.title) {
             let end = index + 1 < real.count ? real[index + 1].start : duration
@@ -185,12 +190,41 @@ final class PlayerEngine {
     private func loadTranscriptData(for episode: Episode, token: UUID) async {
         let key = episode.key
         let length = max(duration, episode.duration)
+        let localFile = episode.localURL
         var stored: StoredTranscript?
         if episode.hasLocalTranscript {
             stored = await Task.detached(priority: .utility) { TranscriptStore.loadCurrent(key, duration: length) }.value
         }
+        let repeats = await Task.detached(priority: .utility) { RepeatStore.load(key) }.value
         guard loadToken == token else { return }
+        // Shows that insert ads on the fly can serve different ads in each copy of an episode. Times worked out
+        // from one copy are only trusted for that copy, so a different download doesn't skip real content.
+        let size = AdMatcher.fileSize(localFile)
+        func sameCopy(_ bytes: Int64?) -> Bool {
+            guard let bytes, bytes > 0, size > 0 else { return true }
+            return abs(Double(size - bytes)) / Double(bytes) < 0.01
+        }
+        if let s = stored, s.source == "device", !sameCopy(s.audioBytes) {
+            AuxLog.info("Transcript for \(episode.title) came from another copy of the audio; not using its ad times")
+            stored?.ads = []
+            stored?.chapters = []
+        }
+        repeatRanges = repeats.flatMap { sameCopy($0.audioBytes) ? $0.ranges : nil } ?? []
         applyTranscript(stored)
+    }
+
+    /// Called when audio matching finds repeats in an episode.
+    func repeatsUpdated(_ key: String) {
+        guard current?.key == key else { return }
+        let localFile = current?.localURL
+        Task {
+            let info = await Task.detached(priority: .utility) { RepeatStore.load(key) }.value
+            guard current?.key == key, let info else { return }
+            let size = AdMatcher.fileSize(localFile)
+            guard size == 0 || info.audioBytes == 0 || abs(Double(size - info.audioBytes)) / Double(info.audioBytes) < 0.01 else { return }
+            repeatRanges = info.ranges
+            applyTranscript(currentTranscript)
+        }
     }
 
     /// Called when a transcript finishes, so the episode playing now picks up its chapters and ads.
@@ -252,6 +286,7 @@ final class PlayerEngine {
         // Touching the episode redraws every list that sorts by it, so only note a new listening session.
         if (current.lastPlayedAt ?? .distantPast).timeIntervalSinceNow < -600 { current.lastPlayedAt = .now }
         // Show the new state right away; the player's own status catches up a moment later.
+        HangDetector.shared.note("Play")
         isPlaying = true
         player.play()
         updateNowPlaying()
@@ -265,12 +300,14 @@ final class PlayerEngine {
             try? await Task.sleep(for: .seconds(2))
             guard let self, self.loadToken == token, self.isPlaying,
                   self.player.timeControlStatus == .paused || self.player.currentItem?.status == .failed else { return }
+            AuxLog.error("Couldn't start \(self.current?.title ?? "episode"): \(self.player.currentItem?.error?.localizedDescription ?? "the player never began")")
             self.isPlaying = false
             self.updateNowPlaying()
         }
     }
 
     func pause() {
+        HangDetector.shared.note("Pause")
         isPlaying = false
         player.pause()
         pausedAt = .now
@@ -559,6 +596,8 @@ final class PlayerEngine {
         nextInSeries = nil
         chapters = []
         adRanges = []
+        repeatRanges = []
+        currentTranscript = nil
         adNotice = nil
         skippedAds = []
         lastStatTick = nil
@@ -870,6 +909,31 @@ final class PlayerEngine {
             MainActor.assumeIsolated {
                 guard let self, item === self.player.currentItem else { return }
                 self.finishedCurrent()
+            }
+        })
+
+        // Problems worth keeping in the diagnostics log.
+        tokens.append(center.addObserver(forName: AVPlayerItem.playbackStalledNotification, object: nil, queue: .main) { [weak self] note in
+            let item = note.object as? AVPlayerItem
+            MainActor.assumeIsolated {
+                guard let self, item === self.player.currentItem, let episode = self.current else { return }
+                AuxLog.warning("Playback stalled at \(formatClock(self.currentTime)) in \(episode.title) (\(episode.isDownloaded ? "downloaded" : "streaming"))")
+            }
+        })
+        tokens.append(center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] note in
+            let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+            MainActor.assumeIsolated {
+                guard let self, let episode = self.current else { return }
+                AuxLog.error("Couldn't finish \(episode.title): \(error?.localizedDescription ?? "unknown error")")
+            }
+        })
+        tokens.append(center.addObserver(forName: AVPlayerItem.newErrorLogEntryNotification, object: nil, queue: .main) { [weak self] note in
+            let item = note.object as? AVPlayerItem
+            let entry = item?.errorLog()?.events.last
+            let text = entry.map { "\($0.errorStatusCode) \($0.errorComment ?? "")" } ?? "unknown"
+            MainActor.assumeIsolated {
+                guard let self, item === self.player.currentItem, let episode = self.current else { return }
+                AuxLog.warning("Stream error in \(episode.title): \(text)")
             }
         })
     }

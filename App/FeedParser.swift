@@ -10,6 +10,8 @@ struct ParsedFeed: Sendable {
     var items: [ParsedItem] = []
     /// Podcasting 2.0 podroll: other shows this show recommends.
     var podroll: [String] = []
+    /// Fingerprint of the raw feed, to skip unchanged copies next time.
+    var contentHash = ""
 }
 
 struct ParsedItem: Sendable {

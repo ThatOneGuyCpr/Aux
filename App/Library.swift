@@ -178,7 +178,18 @@ enum Library {
     }
 
     /// Everything that runs when Aux opens or finishes a refresh.
-    static func maintain(context: ModelContext, downloads: DownloadManager, playingKey: String?) {
+    private static var lastMaintained: Date?
+
+    /// Archiving and cleanup walk a lot of the library, so coming back to the app every few minutes
+    /// doesn't redo them. A refresh passes `force` because it may have brought new episodes.
+    static func maintain(context: ModelContext, downloads: DownloadManager, playingKey: String?, force: Bool = false) {
+        if !force, let last = lastMaintained, Date().timeIntervalSince(last) < 20 * 60 { return }
+        lastMaintained = Date()
+        let started = Date()
+        defer {
+            let took = Date().timeIntervalSince(started)
+            if took > 0.3 { AuxLog.warning(String(format: "Library upkeep took %.2fs", took)) }
+        }
         autoArchive(context: context, playingKey: playingKey)
         cleanUpDownloads(context: context, playingKey: playingKey)
         autoDownload(context: context, downloads: downloads)
@@ -286,5 +297,65 @@ struct LibrarySettingsView: View {
         }
         .navigationTitle("Library")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: Badge counts
+
+/// New and unplayed counts for every show, worked out in one background query
+/// instead of each badge loading all of its show's episodes.
+@MainActor
+@Observable
+final class BadgeCounts {
+    static let shared = BadgeCounts()
+
+    private(set) var newCounts: [String: Int] = [:]
+    private(set) var unplayedCounts: [String: Int] = [:]
+    @ObservationIgnored private var container: ModelContainer?
+    @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var observer: NSObjectProtocol?
+
+    func configure(container: ModelContainer) {
+        self.container = container
+        observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { BadgeCounts.shared.update(after: 0.6) }
+        }
+        update(after: 0)
+    }
+
+    func new(_ podcast: Podcast) -> Int { newCounts[podcast.feedURL] ?? 0 }
+    func unplayed(_ podcast: Podcast) -> Int { unplayedCounts[podcast.feedURL] ?? 0 }
+
+    /// Saves come in bursts (a refresh saves once per show), so wait for them to settle.
+    func update(after delay: Double) {
+        guard let container else { return }
+        pending?.cancel()
+        pending = Task { [weak self] in
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            guard !Task.isCancelled else { return }
+            let counter = BadgeCounter(modelContainer: container)
+            let (new, unplayed) = await counter.counts()
+            guard !Task.isCancelled, let self else { return }
+            if self.newCounts != new { self.newCounts = new }
+            if self.unplayedCounts != unplayed { self.unplayedCounts = unplayed }
+        }
+    }
+}
+
+@ModelActor
+actor BadgeCounter {
+    func counts() -> ([String: Int], [String: Int]) {
+        let cutoff = Date().addingTimeInterval(-30 * 86_400)
+        let descriptor = FetchDescriptor<Episode>(predicate: #Predicate {
+            !$0.isPlayed && ($0.isNew || $0.pubDate > cutoff)
+        })
+        let episodes = (try? modelContext.fetch(descriptor)) ?? []
+        var new: [String: Int] = [:]
+        var unplayed: [String: Int] = [:]
+        for episode in episodes {
+            if episode.isNew { new[episode.feedURL, default: 0] += 1 }
+            if episode.pubDate > cutoff { unplayed[episode.feedURL, default: 0] += 1 }
+        }
+        return (new, unplayed)
     }
 }
