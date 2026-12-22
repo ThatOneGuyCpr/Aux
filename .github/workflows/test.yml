@@ -9,6 +9,10 @@ concurrency:
   group: test-${{ github.ref_name }}
   cancel-in-progress: true
 
+# Only to save the pictures on their own branch.
+permissions:
+  contents: write
+
 jobs:
   test:
     # GitHub is short on Macs, so ask both kinds and take whichever comes.
@@ -59,6 +63,18 @@ jobs:
           path: |
             shots
             *.log
+      # One commit, replaced every time, so it never adds up.
+      - name: Put the pictures on a branch
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out && for f in shots/*.png; do sips -Z 1500 -s format jpeg -s formatOptions 80 "$f" --out "out/$(basename "${f%.png}").jpg" >/dev/null; done
+          cp *.log out/ 2>/dev/null || true
+          cd out && git init -q -b shots && git add -A
+          git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -qm "Screens from ${{ github.ref_name }} ${{ github.sha }}"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "shots:shots-${{ github.ref_name }}"
       - name: Fail if tests failed
         if: steps.tests.outcome == 'failure'
         run: exit 1
