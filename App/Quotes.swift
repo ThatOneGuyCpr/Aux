@@ -16,7 +16,7 @@ struct SpokenLine: Identifiable, Hashable, Sendable {
 
 enum SpokenLines {
     private static let enders: Set<Character> = [".", "?", "!", "…"]
-    private static let shortForms: Set<String> = ["mr.", "mrs.", "ms.", "dr.", "st.", "vs.", "jr.", "sr.", "u.s.", "no.", "sen.", "rep.", "gov.", "gen."]
+    private static let shortForms: Set<String> = ["mr.", "mrs.", "ms.", "dr.", "st.", "vs.", "jr.", "sr.", "u.s.", "sen.", "rep.", "gov.", "gen."]
 
     /// Cuts segments into sentences and joins ones that were split across captions. Times inside a segment are
     /// estimated from how far through its words a sentence starts.

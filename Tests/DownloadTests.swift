@@ -44,12 +44,13 @@ final class TestServer: @unchecked Sendable {
             mostAtOnce = max(mostAtOnce, running)
 
             func send(_ head: String, _ data: Data, cut: Bool = false) {
-                connection.send(content: Data(head.utf8) + data, completion: .contentProcessed { [self] _ in
-                    queue.asyncAfter(deadline: .now() + (cut ? 0.3 : 0.15)) { [self] in
-                        running -= 1
-                        cut ? connection.forceCancel() : connection.cancel()
-                    }
-                })
+                // Counted until just before the answer goes out, so a finished one never overlaps the next.
+                queue.asyncAfter(deadline: .now() + 0.15) { [self] in
+                    running -= 1
+                    connection.send(content: Data(head.utf8) + data, completion: .contentProcessed { [self] _ in
+                        queue.asyncAfter(deadline: .now() + 0.3) { cut ? connection.forceCancel() : connection.cancel() }
+                    })
+                }
             }
             let kind = "Content-Type: audio/mpeg\r\nAccept-Ranges: bytes\r\nETag: \"abc\"\r\nLast-Modified: Thu, 03 Dec 2026 06:30:00 GMT\r\nConnection: close\r\n"
             if path.contains("missing") {
