@@ -63,6 +63,11 @@ final class PlayerEngine {
     /// A short note after an ad is skipped automatically.
     private(set) var adNotice: String?
     private(set) var sleepTimer: SleepTimer = .off
+    /// True while a dropped stream is being picked back up.
+    private(set) var reconnecting = false
+
+    /// The app's one engine, for library upkeep that needs to know what's playing.
+    static weak var shared: PlayerEngine?
 
     static let speeds: [Float] = [0.8, 1.0, 1.2, 1.5, 1.8, 2.0]
 
@@ -75,6 +80,16 @@ final class PlayerEngine {
     @ObservationIgnored private var sessionConfigured = false
     @ObservationIgnored private var sessionActive = false
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// What you asked for, as opposed to `isPlaying`, which also changes when a call or a dead stream stops the audio.
+    @ObservationIgnored private var wantsPlayback = false
+    @ObservationIgnored private var interruptedWhilePlaying = false
+    @ObservationIgnored private var seekID = 0
+    @ObservationIgnored private var seekPending: Date?
+    @ObservationIgnored private var sleepChapterEnd: Double?
+    @ObservationIgnored private var itemObservation: NSKeyValueObservation?
+    @ObservationIgnored private var itemDurationKnown = false
+    @ObservationIgnored private var recoveryTask: Task<Void, Never>?
+    @ObservationIgnored private var recoveryTries = 0
     @ObservationIgnored private var ticks = 0
     @ObservationIgnored private var skippedAds: Set<Int> = []
     @ObservationIgnored private var lastStatTick: Date?
@@ -140,6 +155,7 @@ final class PlayerEngine {
         configureRemoteCommands()
         observePlayer()
         observeSession()
+        Self.shared = self
         restoreLastEpisode()
     }
 
@@ -204,10 +220,16 @@ final class PlayerEngine {
             guard let bytes, bytes > 0, size > 0 else { return true }
             return abs(Double(size - bytes)) / Double(bytes) < 0.01
         }
-        if let s = stored, s.source == "device", !sameCopy(s.audioBytes) {
-            AuxLog.info("Transcript for \(episode.title) came from another copy of the audio; not using its ad times")
-            stored?.ads = []
-            stored?.chapters = []
+        if let s = stored {
+            let known = s.source == "device" && size > 0 && (s.audioBytes ?? 0) > 0
+            // A show's own transcript is usually made before ads are dropped in, so every time after the first
+            // ad is off. Without a file to compare, check that the transcript ends about where the audio does.
+            let trusted = known ? sameCopy(s.audioBytes) : TranscriptAnalysis.linesUp(s.segments, duration: max(duration, episode.duration))
+            if !trusted {
+                AuxLog.info("Transcript for \(episode.title) doesn't line up with this copy of the audio; not using its ad times")
+                stored?.ads = []
+                stored?.chapters = []
+            }
         }
         repeatRanges = repeats.flatMap { sameCopy($0.audioBytes) ? $0.ranges : nil } ?? []
         applyTranscript(stored)
@@ -268,7 +290,15 @@ final class PlayerEngine {
             load(current, autoplay: true)
             return
         }
+        // A timed sleep timer that ran out while paused would stop playback again right away.
+        if case .at(let deadline) = sleepTimer, deadline <= .now { setSleepTimer(.off) }
+        wantsPlayback = true
         configureSession()
+        if player.currentItem?.status == .failed {
+            recoveryTries = 0
+            reopenItem()
+            return
+        }
         if current.isPlayed {
             current.isPlayed = false
             seek(to: 0)
@@ -298,16 +328,98 @@ final class PlayerEngine {
         let token = loadToken
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))
-            guard let self, self.loadToken == token, self.isPlaying,
-                  self.player.timeControlStatus == .paused || self.player.currentItem?.status == .failed else { return }
-            AuxLog.error("Couldn't start \(self.current?.title ?? "episode"): \(self.player.currentItem?.error?.localizedDescription ?? "the player never began")")
+            guard let self, self.loadToken == token, self.isPlaying, self.recoveryTask == nil,
+                  self.player.timeControlStatus == .paused, self.player.currentItem?.status != .failed else { return }
+            AuxLog.error("Couldn't start \(self.current?.title ?? "episode"): the player never began")
             self.isPlaying = false
             self.updateNowPlaying()
         }
     }
 
+    // MARK: Dropped streams
+
+    /// Tries again from the same spot after a stream dies, waiting a little longer each time.
+    private func scheduleRecovery(_ reason: String) {
+        guard wantsPlayback, recoveryTask == nil, let episode = current else { return }
+        AuxLog.warning("Lost \(episode.title) at \(formatClock(currentTime)): \(reason)")
+        let waits: [Double] = [1, 3, 8, 20, 45]
+        guard !episode.isBook, !episode.isDownloaded, recoveryTries < waits.count else {
+            giveUp(episode)
+            return
+        }
+        let wait = waits[recoveryTries]
+        recoveryTries += 1
+        reconnecting = true
+        let token = loadToken
+        recoveryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self else { return }
+            self.recoveryTask = nil
+            guard self.loadToken == token, self.wantsPlayback else {
+                self.reconnecting = false
+                return
+            }
+            self.reopenItem()
+        }
+    }
+
+    private func cancelRecovery() {
+        recoveryTask?.cancel()
+        recoveryTask = nil
+        recoveryTries = 0
+        if reconnecting { reconnecting = false }
+    }
+
+    private func giveUp(_ episode: Episode) {
+        cancelRecovery()
+        wantsPlayback = false
+        isPlaying = false
+        updateNowPlaying()
+        UndoCenter.shared.notify(episode.isDownloaded ? "This download won't play. Remove it and download it again."
+                                                      : "Couldn't play this episode. Check your connection and try again.")
+    }
+
+    /// Loads the same episode's audio again at the same spot, leaving chapters, ads and colors alone.
+    private func reopenItem() {
+        guard let current, let url = current.streamURL else { return }
+        guard current.bookFileURLs.count < 2 else {
+            load(current, autoplay: wantsPlayback)
+            return
+        }
+        let item = AVPlayerItem(url: url)
+        item.preferredForwardBufferDuration = 60
+        endPauseTrim()
+        tapAttached = false
+        player.replaceCurrentItem(with: item)
+        observeItem(item)
+        player.defaultRate = rate
+        applyEffects()
+        movePlayer(to: currentTime)
+        if wantsPlayback {
+            configureSession()
+            isPlaying = true
+            player.play()
+        }
+        updateNowPlaying()
+    }
+
+    private func observeItem(_ item: AVPlayerItem) {
+        itemObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            let reason = item.error?.localizedDescription ?? "unknown error"
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.player.currentItem === item else { return }
+                    self.scheduleRecovery(reason)
+                }
+            }
+        }
+    }
+
     func pause() {
         HangDetector.shared.note("Pause")
+        wantsPlayback = false
+        cancelRecovery()
         isPlaying = false
         player.pause()
         pausedAt = .now
@@ -334,7 +446,12 @@ final class PlayerEngine {
 
     /// Plays from a given time, loading the episode first if needed (timestamps in show notes).
     func play(_ episode: Episode, at seconds: Double) {
-        if !isCurrent(episode) { load(episode, autoplay: true) }
+        guard isCurrent(episode), player.currentItem != nil else {
+            load(episode, autoplay: true, at: seconds)
+            return
+        }
+        episode.isPlayed = false
+        pausedAt = nil
         seek(to: seconds)
         if !isPlaying { resume() }
     }
@@ -342,10 +459,15 @@ final class PlayerEngine {
     /// Stops and clears the player if this episode is loaded, before its files go away.
     func unloadIfCurrent(_ episode: Episode) {
         guard isCurrent(episode) else { return }
+        wantsPlayback = false
+        cancelRecovery()
+        isPlaying = false
         player.pause()
         player.replaceCurrentItem(with: nil)
         loadToken = UUID()
         current = nil
+        nextInSeries = nil
+        adRanges = []
         chapters = []
         currentTime = 0
         duration = 0
@@ -362,8 +484,24 @@ final class PlayerEngine {
         let target = min(max(seconds, 0), max(upper, 0))
         currentTime = target
         current?.position = target
-        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-            Task { @MainActor in self?.updateNowPlaying() }
+        outroHandled = false
+        updateSleepChapter()
+        movePlayer(to: target)
+    }
+
+    /// Moves the player. Until it arrives, clock ticks still carry the old time and are ignored,
+    /// so the scrubber doesn't jump back.
+    private func movePlayer(to seconds: Double) {
+        guard player.currentItem != nil else { return }
+        seekID += 1
+        let id = seekID
+        seekPending = .now
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.seekID == id else { return }
+                self.seekPending = nil
+                self.updateNowPlaying()
+            }
         }
     }
 
@@ -391,7 +529,15 @@ final class PlayerEngine {
     func setSleepTimer(_ timer: SleepTimer) {
         sleepTimer = timer
         restoreVolume()
+        updateSleepChapter()
         updateShakeWatch()
+    }
+
+    /// Where End of Chapter will stop. Worked out when the timer is set or you seek, so crossing into
+    /// the next chapter can't move the goal.
+    private func updateSleepChapter() {
+        sleepChapterEnd = sleepTimer == .endOfChapter
+            ? PlaybackMath.chapterEnd(after: currentTime, starts: chapters.map(\.start), duration: duration) : nil
     }
 
     func setSleepTimer(minutes: Int) {
@@ -405,10 +551,8 @@ final class PlayerEngine {
         case .at(let date): return date.timeIntervalSinceNow
         case .endOfEpisode: return duration > 0 ? (duration - currentTime) / Double(max(rate, 0.5)) : nil
         case .endOfChapter:
-            guard let next = chapters.first(where: { $0.start > currentTime + 0.5 }) else {
-                return duration > 0 ? (duration - currentTime) / Double(max(rate, 0.5)) : nil
-            }
-            return (next.start - currentTime) / Double(max(rate, 0.5))
+            guard let end = sleepChapterEnd else { return nil }
+            return max(end - currentTime, 0) / Double(max(rate, 0.5))
         }
     }
 
@@ -574,11 +718,14 @@ final class PlayerEngine {
     func markPlayed(_ episode: Episode) {
         episode.isPlayed = true
         episode.isNew = false
+        episode.keepOutOfArchive = false
         episode.position = 0
         episode.queueOrder = nil
         if isCurrent(episode) {
-            player.pause()
+            pause()
             currentTime = 0
+            pausedAt = nil
+            movePlayer(to: 0)
         }
     }
 
@@ -587,10 +734,19 @@ final class PlayerEngine {
         episode.position = 0
     }
 
-    private func load(_ episode: Episode, autoplay: Bool) {
+    private func load(_ episode: Episode, autoplay: Bool, at start: Double? = nil) {
         savePosition()
         let token = UUID()
         loadToken = token
+        cancelRecovery()
+        wantsPlayback = autoplay
+        seekPending = nil
+        itemDurationKnown = false
+        // A download whose file has gone missing plays from the web instead of failing.
+        if episode.isDownloaded, let file = episode.localURL, !FileManager.default.fileExists(atPath: file.path) {
+            AuxLog.warning("Download file missing for \(episode.title); streaming it")
+            episode.localFileName = nil
+        }
 
         current = episode
         nextInSeries = nil
@@ -616,6 +772,7 @@ final class PlayerEngine {
         if let intro = episode.podcast?.skipIntro, intro > 0, episode.position < Double(intro) {
             episode.position = Double(intro)
         }
+        if let start { episode.position = max(start, 0) }
         currentTime = episode.position
         if autoplay {
             episode.lastPlayedAt = .now
@@ -631,8 +788,14 @@ final class PlayerEngine {
             player.replaceCurrentItem(with: nil)
             updateNowPlaying()
             Task {
-                guard let book = await BookAssets.stitch(files), loadToken == token else { return }
+                let stitched = await BookAssets.stitch(files)
+                guard loadToken == token else { return }
+                guard let book = stitched else {
+                    giveUp(episode)
+                    return
+                }
                 if book.duration > 0 {
+                    itemDurationKnown = true
                     duration = book.duration
                     if abs(episode.duration - book.duration) > 2 { episode.duration = book.duration }
                 }
@@ -642,6 +805,13 @@ final class PlayerEngine {
         } else if let url = episode.streamURL {
             start(AVPlayerItem(url: url), episode: episode, autoplay: autoplay, token: token, findChapters: true)
         } else {
+            // Nothing to play. Without this, the last episode's audio would carry on under this one's name.
+            player.pause()
+            player.replaceCurrentItem(with: nil)
+            wantsPlayback = false
+            isPlaying = false
+            updateNowPlaying()
+            UndoCenter.shared.notify("This episode has no audio that can be played.")
             return
         }
 
@@ -661,15 +831,15 @@ final class PlayerEngine {
     private func start(_ item: AVPlayerItem, episode: Episode, autoplay: Bool, token: UUID, findChapters: Bool) {
         item.preferredForwardBufferDuration = 60
         player.replaceCurrentItem(with: item)
+        observeItem(item)
         player.defaultRate = rate
         applyEffects()
+        updateSleepChapter()
         Task {
             let video = (try? await item.asset.loadTracks(withMediaType: .video)) ?? []
             if loadToken == token { hasVideo = !video.isEmpty }
         }
-        if episode.position > 1 {
-            player.seek(to: CMTime(seconds: episode.position, preferredTimescale: 600))
-        }
+        if episode.position > 1 { movePlayer(to: episode.position) }
         if autoplay {
             configureSession()
             isPlaying = true
@@ -683,6 +853,7 @@ final class PlayerEngine {
         Task {
             if let loaded = try? await item.asset.load(.duration), loaded.isNumeric, loaded.seconds > 0, loadToken == token {
                 duration = loaded.seconds
+                itemDurationKnown = true
                 if abs(episode.duration - loaded.seconds) > 2 { episode.duration = loaded.seconds }
                 updateNowPlaying()
             }
@@ -691,6 +862,13 @@ final class PlayerEngine {
             let found = await ChapterLoader.load(jsonURL: chaptersURL, asset: item.asset)
             guard loadToken == token else { return }
             chapters = found
+            updateSleepChapter()
+            // Times from a transcript are checked against the real length, so wait for it.
+            if !itemDurationKnown, let loaded = try? await item.asset.load(.duration), loaded.isNumeric, loaded.seconds > 0 {
+                guard loadToken == token else { return }
+                duration = loaded.seconds
+                itemDurationKnown = true
+            }
             await loadTranscriptData(for: episode, token: token)
             if autoplay { Transcriber.shared.scheduleAutomatic() }
         }
@@ -719,6 +897,7 @@ final class PlayerEngine {
         ListeningStats.shared.recordFinish(feedURL: finished.feedURL)
         finished.isPlayed = true
         finished.isNew = false
+        finished.keepOutOfArchive = false
         finished.position = 0
         currentTime = 0
         try? context.save()
@@ -727,11 +906,14 @@ final class PlayerEngine {
             nextInSeries = SeriesInfo.next(after: book, context: context)
         }
         if sleepTimer == .endOfEpisode || sleepTimer == .endOfChapter {
+            wantsPlayback = false
             setSleepTimer(.off)
             return
         }
         if let next = queue().first ?? autoplayNext(after: finished) {
             load(next, autoplay: true)
+        } else {
+            wantsPlayback = false
         }
     }
 
@@ -759,8 +941,9 @@ final class PlayerEngine {
 
     /// Notes the position now and writes to disk a couple of seconds later, so pausing never waits on a save.
     private func savePosition(immediately: Bool = false) {
-        guard let current, player.currentItem != nil else { return }
-        let time = player.currentTime().seconds
+        // A finished episode stays at zero, even though the player is still sitting near its end.
+        guard let current, player.currentItem != nil, !current.isPlayed else { return }
+        let time = seekPending != nil ? currentTime : player.currentTime().seconds
         if time.isFinite, time > 0 { current.position = time }
         if duration > 60, current.position > duration - 20 {
             current.isPlayed = true
@@ -871,7 +1054,7 @@ final class PlayerEngine {
                 sessionActive = true
             }
         } catch {
-            print("Audio session error: \(error)")
+            AuxLog.error("Audio session", error)
         }
     }
 
@@ -887,12 +1070,28 @@ final class PlayerEngine {
                 switch type {
                 case .began:
                     self.sessionActive = false
+                    self.interruptedWhilePlaying = self.wantsPlayback
                     self.savePosition()
                 case .ended:
-                    if AVAudioSession.InterruptionOptions(rawValue: optionsRaw).contains(.shouldResume) { self.resume() }
+                    // iOS offers to resume even if you'd paused before the call, so only do it when you were
+                    // listening, and haven't paused since.
+                    let wasPlaying = self.interruptedWhilePlaying && self.wantsPlayback
+                    self.interruptedWhilePlaying = false
+                    if wasPlaying, AVAudioSession.InterruptionOptions(rawValue: optionsRaw).contains(.shouldResume) { self.resume() }
                 @unknown default:
                     break
                 }
+            }
+        })
+
+        // Rare, but when iOS restarts its audio system every player goes silent until it's set up again.
+        tokens.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: session, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                AuxLog.warning("iOS restarted its audio system")
+                self.sessionConfigured = false
+                self.sessionActive = false
+                self.reopenItem()
             }
         })
 
@@ -908,6 +1107,12 @@ final class PlayerEngine {
             let item = note.object as? AVPlayerItem
             MainActor.assumeIsolated {
                 guard let self, item === self.player.currentItem else { return }
+                // A server that hangs up early looks like the end of the episode. Pick it back up instead.
+                if self.itemDurationKnown, let current = self.current, !current.isDownloaded, !current.isBook,
+                   self.duration > 120, self.currentTime < self.duration - 20, self.recoveryTries < 3 {
+                    self.scheduleRecovery("the server stopped sending early")
+                    return
+                }
                 self.finishedCurrent()
             }
         })
@@ -921,10 +1126,11 @@ final class PlayerEngine {
             }
         })
         tokens.append(center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] note in
-            let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+            let item = note.object as? AVPlayerItem
+            let reason = (note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)?.localizedDescription ?? "unknown error"
             MainActor.assumeIsolated {
-                guard let self, let episode = self.current else { return }
-                AuxLog.error("Couldn't finish \(episode.title): \(error?.localizedDescription ?? "unknown error")")
+                guard let self, item === self.player.currentItem else { return }
+                self.scheduleRecovery(reason)
             }
         })
         tokens.append(center.addObserver(forName: AVPlayerItem.newErrorLogEntryNotification, object: nil, queue: .main) { [weak self] note in
@@ -962,7 +1168,16 @@ final class PlayerEngine {
     }
 
     private func tick(_ time: CMTime) {
-        guard time.isNumeric, player.currentItem != nil else { return }
+        guard time.isNumeric, let item = player.currentItem else { return }
+        if let since = seekPending {
+            // Still on the way to where you asked. If the finish is never reported, stop waiting after a few seconds.
+            guard item.status == .readyToPlay, Date().timeIntervalSince(since) > 4 else { return }
+            seekPending = nil
+        }
+        if recoveryTask == nil, recoveryTries > 0 || reconnecting, isPlaying, time.seconds > currentTime + 0.1 {
+            recoveryTries = 0
+            reconnecting = false
+        }
         currentTime = time.seconds
         ticks += 1
         recordListening(at: time.seconds)
@@ -982,14 +1197,18 @@ final class PlayerEngine {
             pause()
             setSleepTimer(.off)
         }
-        if sleepTimer == .endOfChapter, isPlaying, let left = secondsUntilSleep, left <= 0.3 {
+        // The last chapter runs to the end, where the episode finishes the usual way.
+        if sleepTimer == .endOfChapter, isPlaying, let end = sleepChapterEnd, end < duration - 1, currentTime >= end - 0.2 {
             pause()
             setSleepTimer(.off)
+            return
         }
-        // Fade out over the last 30 seconds before the sleep timer stops.
+        // Fade out over the last 30 seconds before the sleep timer stops, and back up if that moves away.
         if PlaybackSettings.sleepFade, isPlaying, let left = secondsUntilSleep, left < 30 {
             fading = true
             player.volume = Float(max(left / 30, 0.05))
+        } else {
+            restoreVolume()
         }
         // Skipped chapters: jump to the next chapter you haven't skipped.
         if isPlaying, !outroHandled, let episode = current, let chapter = currentChapter, isSkipped(chapter, in: episode) {
@@ -1106,5 +1325,15 @@ final class PlayerEngine {
     /// Built outside the main actor: the system calls this handler on a background queue.
     nonisolated private static func makeArtwork(_ image: UIImage) -> MPMediaItemArtwork {
         MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+    }
+}
+
+/// Small sums behind playback, kept apart so they can be tested.
+enum PlaybackMath {
+    /// Where the chapter being heard at `time` ends: the next chapter's start, or the end of the episode.
+    static func chapterEnd(after time: Double, starts: [Double], duration: Double) -> Double? {
+        guard !starts.isEmpty else { return nil }
+        if let next = starts.sorted().first(where: { $0 > time + 0.5 }) { return next }
+        return duration > 0 ? duration : nil
     }
 }

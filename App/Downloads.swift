@@ -29,6 +29,7 @@ final class DownloadManager {
     func download(_ episode: Episode) {
         guard episode.localFileName == nil, tasks[episode.key] == nil,
               let remote = URL(string: episode.audioURL) else { return }
+        episode.skipAutoDownload = false
         let key = episode.key
         let ext = remote.pathExtension.isEmpty || remote.pathExtension.count > 4 ? "mp3" : remote.pathExtension
         let fileName = String(UInt64(bitPattern: Int64(key.hashValue))) + "-\(Int(Date().timeIntervalSince1970))." + ext
@@ -52,8 +53,11 @@ final class DownloadManager {
             }
             Task { @MainActor in self?.finish(key: key, fileName: failure == nil ? fileName : nil, error: failure) }
         }
+        // Progress arrives many times a second. Only pass on steps big enough to see.
+        let shown = ProgressStep()
         observations[key] = task.progress.observe(\.fractionCompleted, options: [.new]) { [weak self] progress, _ in
             let fraction = progress.fractionCompleted
+            guard shown.advance(to: fraction) else { return }
             Task { @MainActor in
                 guard let self, self.tasks[key] != nil else { return }
                 self.progress[key] = max(fraction, 0.02)
@@ -81,6 +85,20 @@ final class DownloadManager {
         try? context.save()
     }
 
+    /// Deletes files no episode points to, left behind when Aux closed mid-download.
+    func sweepOrphans() {
+        let known = Set(((try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate { $0.localFileName != nil }))) ?? [])
+            .compactMap(\.localFileName))
+        Task.detached(priority: .background) {
+            let files = (try? FileManager.default.contentsOfDirectory(at: DownloadPaths.directory,
+                                                                      includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+            for file in files where !known.contains(file.lastPathComponent) {
+                let age = -((try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .now).timeIntervalSinceNow
+                if age > 3600 { try? FileManager.default.removeItem(at: file) }
+            }
+        }
+    }
+
     var bytesOnDisk: Int64 {
         let files = (try? FileManager.default.contentsOfDirectory(at: DownloadPaths.directory,
                                                                   includingPropertiesForKeys: [.fileSizeKey])) ?? []
@@ -96,6 +114,7 @@ final class DownloadManager {
             if !wasCancelled {
                 lastError = error
                 AuxLog.error("Download failed for \(key): \(error)")
+                UndoCenter.shared.notify("A download failed: \(error)")
             }
             return
         }
@@ -113,5 +132,19 @@ final class DownloadManager {
         tasks[key] = nil
         observations[key] = nil
         progress[key] = nil
+    }
+}
+
+/// Lets through only every second percent or so, plus the finish.
+private final class ProgressStep: @unchecked Sendable {
+    private let lock = NSLock()
+    private var last = 0.0
+
+    func advance(to fraction: Double) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard fraction - last >= 0.02 || fraction >= 1 else { return false }
+        last = fraction
+        return true
     }
 }

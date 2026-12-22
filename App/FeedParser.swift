@@ -32,6 +32,7 @@ struct ParsedItem: Sendable {
 /// RSS 2.0 reader with the iTunes and Podcasting 2.0 tags Aux uses.
 final class FeedParser: NSObject, XMLParserDelegate {
     private var feed = ParsedFeed()
+    private(set) var endedEarly = false
     private var text = ""
     private var inItem = false
     private var inChannelImage = false
@@ -49,8 +50,10 @@ final class FeedParser: NSObject, XMLParserDelegate {
     func parse(_ data: Data) throws -> ParsedFeed {
         let parser = XMLParser(data: data)
         parser.delegate = self
-        guard parser.parse() else {
-            throw parser.parserError ?? FeedError.notAFeed
+        if !parser.parse() {
+            // One stray character near the end shouldn't cost you the whole show.
+            guard !feed.items.isEmpty else { throw parser.parserError ?? FeedError.notAFeed }
+            endedEarly = true
         }
         guard !feed.title.isEmpty || !feed.items.isEmpty else { throw FeedError.notAFeed }
         feed.category = subCategory.isEmpty ? topCategory : "\(topCategory) · \(subCategory)"
@@ -188,20 +191,57 @@ final class FeedParser: NSObject, XMLParserDelegate {
 
     // MARK: Helpers
 
-    private static let dateFormats = ["EEE, dd MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm:ss Z",
-                                      "EEE, dd MMM yyyy HH:mm:ss zzz", "dd MMM yyyy HH:mm:ss Z",
-                                      "EEE, dd MMM yyyy HH:mm Z", "yyyy-MM-dd'T'HH:mm:ssZ"]
+    private static let months = ["jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+                                 "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12]
+    /// Zone names feeds use, as minutes from GMT.
+    private static let zones = ["gmt": 0, "utc": 0, "ut": 0, "z": 0, "est": -300, "edt": -240, "cst": -360, "cdt": -300,
+                                "mst": -420, "mdt": -360, "pst": -480, "pdt": -420, "bst": 60, "cet": 60, "cest": 120]
 
-    private static let formatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        return formatter
-    }()
-
+    /// Reads "Tue, 03 Dec 2026 05:00:00 -0500" and its many near misses. Written out by hand because feeds are read
+    /// several at once, and a DateFormatter shared between them mixes up their formats.
     static func parseDate(_ raw: String) -> Date? {
-        for format in dateFormats {
-            formatter.dateFormat = format
-            if let date = formatter.date(from: raw) { return date }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.count >= 10, text.prefix(4).allSatisfy(\.isNumber), text.dropFirst(4).first == "-" { return isoDate(text) }
+
+        var parts = text.replacingOccurrences(of: ",", with: " ").split(whereSeparator: \.isWhitespace).map(String.init)
+        if let first = parts.first, first.first?.isNumber == false { parts.removeFirst() }
+        guard parts.count >= 3, let day = Int(parts[0]), let month = months[String(parts[1].lowercased().prefix(3))],
+              var year = Int(parts[2]), (1...31).contains(day) else { return nil }
+        if year < 100 { year += year < 70 ? 2000 : 1900 }
+
+        var seconds = 0
+        if parts.count > 3 {
+            let clock = parts[3].split(separator: ":").compactMap { Double($0) }
+            guard clock.count >= 2 else { return nil }
+            seconds = Int(clock[0]) * 3600 + Int(clock[1]) * 60 + (clock.count > 2 ? Int(clock[2]) : 0)
+        }
+        let offset = parts.count > 4 ? zoneMinutes(parts[4]) : 0
+        return Date(timeIntervalSince1970: Double(daysSince1970(year, month, day) * 86_400 + seconds - offset * 60))
+    }
+
+    private static func zoneMinutes(_ raw: String) -> Int {
+        if let named = zones[raw.lowercased()] { return named }
+        let digits = raw.filter(\.isNumber)
+        guard raw.first == "+" || raw.first == "-", digits.count >= 3, let value = Int(digits) else { return 0 }
+        let minutes = value / 100 * 60 + value % 100
+        return raw.first == "-" ? -minutes : minutes
+    }
+
+    /// Days from 1 January 1970, by the usual civil calendar arithmetic.
+    private static func daysSince1970(_ year: Int, _ month: Int, _ day: Int) -> Int {
+        let y = month <= 2 ? year - 1 : year
+        let era = (y >= 0 ? y : y - 399) / 400
+        let yearOfEra = y - era * 400
+        let dayOfYear = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
+        return era * 146_097 + yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear - 719_468
+    }
+
+    private static func isoDate(_ text: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        for options: ISO8601DateFormatter.Options in [[.withInternetDateTime], [.withInternetDateTime, .withFractionalSeconds],
+                                                      [.withFullDate]] {
+            formatter.formatOptions = options
+            if let date = formatter.date(from: text) { return date }
         }
         return nil
     }

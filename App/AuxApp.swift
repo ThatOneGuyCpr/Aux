@@ -14,7 +14,14 @@ struct AuxApp: App {
         NetworkStatus.shared.start()
         let container: ModelContainer
         do {
+            #if DEBUG
+            if RunMode.usesDemoLibrary { RunMode.clearFiles() }
+            let configuration = ModelConfiguration(isStoredInMemoryOnly: RunMode.usesDemoLibrary)
+            container = try ModelContainer(for: Podcast.self, Episode.self, Playlist.self, Bookmark.self, configurations: configuration)
+            if RunMode.usesDemoLibrary { DemoLibrary.fill(container.mainContext) }
+            #else
             container = try ModelContainer(for: Podcast.self, Episode.self, Playlist.self, Bookmark.self)
+            #endif
         } catch {
             AuxLog.error("Couldn't open the library", error)
             fatalError("Couldn't open the library: \(error)")
@@ -28,7 +35,9 @@ struct AuxApp: App {
         }
         AdMode.migrate()
         let engine = PlayerEngine(context: context)
-        _downloads = State(initialValue: DownloadManager(context: context))
+        let downloads = DownloadManager(context: context)
+        downloads.sweepOrphans()
+        _downloads = State(initialValue: downloads)
         _engine = State(initialValue: engine)
         Transcriber.shared.configure(container: container, engine: engine)
         AdMatcher.shared.configure(container: container, engine: engine)
@@ -175,6 +184,12 @@ struct RootView: View {
                 .navigationTransition(.zoom(sourceID: "player", in: playerNamespace))
         }
         .task {
+            #if DEBUG
+            if RunMode.usesDemoLibrary {
+                DemoLibrary.open(router: router, engine: engine, context: context)
+                return
+            }
+            #endif
             FeedService.likeFollowedShowsOnce(context: context)
             FeedService.cleanUpPreviews(context: context, keeping: engine.current?.feedURL)
             await FeedService.refreshIfStale(context: context)
@@ -186,6 +201,9 @@ struct RootView: View {
             Transcriber.shared.scheduleAutomatic()
         }
         .onChange(of: scenePhase) { _, phase in
+            #if DEBUG
+            if RunMode.usesDemoLibrary { return }
+            #endif
             switch phase {
             case .active:
                 Task {
@@ -253,7 +271,7 @@ struct MiniPlayer: View {
                 MiniSubtitleText()
             }
             Spacer(minLength: 4)
-            if !engine.adRanges.isEmpty, engine.adMode == .mark || engine.adMode == .tap {
+            if !engine.adRanges.isEmpty, engine.adMode == .tap {
                 MiniSkipAd()
             }
             Button {

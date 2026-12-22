@@ -33,6 +33,8 @@ struct NowPlayingView: View {
             }
         }
         .foregroundStyle(.white)
+        // The bar on the main screens sits behind this one.
+        .overlay(alignment: .top) { UndoBar(edge: .top).padding(.top, 36) }
         .environment(\.colorScheme, .dark)
         .sheet(isPresented: $showingTranscript) {
             if let episode = engine.current { TranscriptView(episode: episode) }
@@ -41,6 +43,17 @@ struct NowPlayingView: View {
         .sheet(isPresented: $showingChapters) { ChaptersSheet() }
         .sheet(isPresented: $showingEffects) { EffectsSheet() }
         .fullScreenCover(isPresented: $showingFullVideo) { FullScreenVideo(player: engine.videoPlayer) }
+        #if DEBUG
+        .onAppear {
+            switch RunMode.sheet {
+            case "transcript": showingTranscript = true
+            case "queue": showingQueue = true
+            case "chapters": showingChapters = true
+            case "effects": showingEffects = true
+            default: break
+            }
+        }
+        #endif
         .alert("Bookmark at \(formatClock(bookmarkTime))", isPresented: $addingBookmark) {
             TextField("Note (optional)", text: $bookmarkNote)
             Button("Save") { engine.addBookmark(note: bookmarkNote, at: bookmarkTime) }
@@ -93,7 +106,15 @@ struct NowPlayingView: View {
             }
             .padding(.horizontal, 6)
             .overlay(alignment: .top) {
-                if engine.trimmingPause {
+                if engine.reconnecting {
+                    Label("Reconnecting", systemImage: "wifi.exclamationmark")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(.black.opacity(0.6)))
+                        .padding(.top, 10)
+                        .transition(.opacity)
+                } else if engine.trimmingPause {
                     Label("Trimming pause", systemImage: "forward.fill")
                         .font(.caption.weight(.bold))
                         .padding(.horizontal, 10)
@@ -306,6 +327,10 @@ private struct NowPlayingBackground: View {
     let palette: [Color]
     let artwork: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(PlayerEngine.self) private var engine
+
+    /// Still while paused, and in Low Power Mode: thirty redraws a second is real battery.
+    private var resting: Bool { reduceMotion || !engine.isPlaying || ProcessInfo.processInfo.isLowPowerModeEnabled }
 
     var body: some View {
         switch style {
@@ -324,7 +349,7 @@ private struct NowPlayingBackground: View {
                 }
             }
         case .animated:
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: resting)) { context in
                 let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
                 MeshGradient(width: 3, height: 3, points: points(at: t), colors: meshColors)
             }
@@ -367,12 +392,15 @@ private struct AdBanner: View {
                         .font(.subheadline.weight(.semibold).monospacedDigit())
                         .foregroundStyle(.yellow)
                     Spacer(minLength: 0)
-                    Button("Skip Ad") { engine.skipAd() }
-                        .font(.subheadline.weight(.bold))
-                        .padding(.horizontal, 14)
-                        .frame(height: 32)
-                        .background(Capsule().fill(.yellow))
-                        .foregroundStyle(.black)
+                    // Mark Ads only points them out; Skip on Tap adds the button.
+                    if engine.adMode == .tap {
+                        Button("Skip Ad") { engine.skipAd() }
+                            .font(.subheadline.weight(.bold))
+                            .padding(.horizontal, 14)
+                            .frame(height: 32)
+                            .background(Capsule().fill(.yellow))
+                            .foregroundStyle(.black)
+                    }
                 }
             } else if let notice = engine.adNotice {
                 Label(notice, systemImage: "forward.fill")
@@ -668,6 +696,7 @@ private struct UpNextSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            .overlay(alignment: .bottom) { UndoBar().padding(.bottom, 12) }
         }
         .presentationDetents([.medium, .large])
     }

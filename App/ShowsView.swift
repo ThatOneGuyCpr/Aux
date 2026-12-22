@@ -101,6 +101,9 @@ struct ShowsView: View {
         }
         .background(Color.auxBackground)
         .navigationTitle("Shows")
+        #if DEBUG
+        .onAppear { if RunMode.sheet == "settings" { showingSettings = true } }
+        #endif
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -489,7 +492,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup by Hand")
                 } footer: {
-                    Text("A backup holds your shows and their settings, listening progress, played and starred episodes, Up next and speed. Downloads aren't included.\n\nRestore or Import takes an Aux backup or an OPML file from Pocket Casts, Overcast, Apple Podcasts or any other app.")
+                    Text("A backup holds your shows, listening progress, playlists, bookmarks, Up Next, every setting, your listening stats, and audiobook progress and notes. Audio files aren't included, so add audiobooks again from Files after a restore and they pick up where you left off.\n\nRestore or Import takes an Aux backup or an OPML file from Pocket Casts, Overcast, Apple Podcasts or any other app.")
                 }
 
                 Section {

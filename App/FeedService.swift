@@ -42,7 +42,10 @@ enum FeedFetcher {
         }
         let hash = SHA256.hash(data: data).prefix(12).map { String(format: "%02x", $0) }.joined()
         if let knownHash, !knownHash.isEmpty, knownHash == hash { return .notModified }
-        var parsed = try FeedParser().parse(data)
+        let parser = FeedParser()
+        var parsed = try parser.parse(data)
+        // A feed that broke off partway keeps what was readable, but isn't remembered as up to date.
+        if parser.endedEarly { return .feed(parsed, etag: nil, lastModified: nil) }
         parsed.contentHash = hash
         return .feed(parsed,
                      etag: http?.value(forHTTPHeaderField: "ETag"),
@@ -77,7 +80,7 @@ enum FeedService {
         podcast.etag = etag
         podcast.lastModified = lastModified
         podcast.lastRefreshed = .now
-        apply(parsed, to: podcast, context: context)
+        await apply(parsed, to: podcast, context: context)
         try? context.save()
         return podcast
     }
@@ -95,7 +98,7 @@ enum FeedService {
         podcast.etag = etag
         podcast.lastModified = lastModified
         podcast.lastRefreshed = .now
-        apply(parsed, to: podcast, context: context)
+        await apply(parsed, to: podcast, context: context)
         if podcast.category.isEmpty { podcast.category = show.genre ?? "" }
         if podcast.artworkURL == nil { podcast.artworkURL = show.artworkURL }
         try? context.save()
@@ -137,7 +140,7 @@ enum FeedService {
         if case let .feed(parsed, etag, lastModified) = outcome {
             podcast.etag = etag
             podcast.lastModified = lastModified
-            apply(parsed, to: podcast, context: context)
+            await apply(parsed, to: podcast, context: context)
         }
         try? context.save()
     }
@@ -146,20 +149,38 @@ enum FeedService {
         UserDefaults.standard.object(forKey: lastRefreshKey) as? Date
     }
 
-    /// Refreshes every followed show at once. Unchanged feeds come back as 304s.
+    private static var refreshTask: Task<Void, Never>?
+
+    /// Refreshes every followed show. If a refresh is already running (opening Aux asks twice), this waits for that one.
     static func refreshAll(context: ModelContext) async {
+        if let running = refreshTask {
+            await running.value
+            return
+        }
+        let task = Task { await performRefresh(context: context) }
+        refreshTask = task
+        await task.value
+        refreshTask = nil
+    }
+
+    /// Eight feeds at a time, each one added as it arrives, so a slow server doesn't hold up everyone else's episodes.
+    private static func performRefresh(context: ModelContext) async {
+        try? context.save()
         let shows = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { $0.isSubscribed }))) ?? []
         guard !shows.isEmpty else { return }
-        let inputs = shows.map { ($0.feedURL, $0.etag, $0.lastModified, $0.feedHash) }
+        // Shows that update most recently go first.
+        let inputs = shows.sorted { ($0.latestEpisodeDate ?? .distantPast) > ($1.latestEpisodeDate ?? .distantPast) }
+            .map { ($0.feedURL, $0.etag, $0.lastModified, $0.feedHash) }
         let byURL = Dictionary(shows.map { ($0.feedURL, $0) }, uniquingKeysWith: { first, _ in first })
         let started = Date()
+        var changed = 0
+        var failed = 0
 
-        // Eight at a time: a big library shouldn't open a hundred connections at once.
-        let results = await withTaskGroup(of: (String, Result<FeedFetcher.Outcome, Error>).self) { group in
+        await withTaskGroup(of: (String, Result<FeedFetcher.Outcome, Error>).self) { group in
             var index = 0
-            var collected: [(String, Result<FeedFetcher.Outcome, Error>)] = []
-            while index < inputs.count || !group.isEmpty {
-                while index < inputs.count, index - collected.count < 8 {
+            var finished = 0
+            while finished < inputs.count {
+                while index < inputs.count, index - finished < 8 {
                     let (url, etag, lastModified, hash) = inputs[index]
                     index += 1
                     group.addTask {
@@ -170,28 +191,21 @@ enum FeedService {
                         }
                     }
                 }
-                if let result = await group.next() { collected.append(result) }
-            }
-            return collected
-        }
-
-        var changed = 0
-        var failed = 0
-        for (url, result) in results {
-            guard let podcast = byURL[url] else { continue }
-            switch result {
-            case .failure(let error):
-                failed += 1
-                AuxLog.warning("Refresh failed for \(podcast.displayTitle): \(error.localizedDescription)")
-            case .success(let outcome):
-                podcast.lastRefreshed = .now
-                if case let .feed(parsed, etag, lastModified) = outcome {
-                    podcast.etag = etag
-                    podcast.lastModified = lastModified
-                    apply(parsed, to: podcast, context: context)
-                    changed += 1
-                    // Give the screen a turn between big feeds.
-                    await Task.yield()
+                guard let (url, result) = await group.next() else { break }
+                finished += 1
+                guard let podcast = byURL[url], !podcast.isDeleted else { continue }
+                switch result {
+                case .failure(let error):
+                    failed += 1
+                    AuxLog.warning("Refresh failed for \(podcast.displayTitle): \(error.localizedDescription)")
+                case .success(let outcome):
+                    podcast.lastRefreshed = .now
+                    if case let .feed(parsed, etag, lastModified) = outcome {
+                        podcast.etag = etag
+                        podcast.lastModified = lastModified
+                        await apply(parsed, to: podcast, context: context)
+                        changed += 1
+                    }
                 }
             }
         }
@@ -200,7 +214,7 @@ enum FeedService {
         try? context.save()
         UserDefaults.standard.set(Date(), forKey: lastRefreshKey)
         if let downloads = DownloadManager.current {
-            Library.maintain(context: context, downloads: downloads, playingKey: nil, force: true)
+            Library.maintain(context: context, downloads: downloads, playingKey: PlayerEngine.shared?.current?.key, force: true)
         }
     }
 
@@ -216,10 +230,10 @@ enum FeedService {
     }
 
     static func refreshIfStale(context: ModelContext) async {
-        // New fields read from feeds (show notes in 0.4, podrolls in 0.8). Unchanged feeds answer
+        // New fields read from feeds (show notes in 0.4, podrolls in 0.8, dates that were misread before 0.12). Unchanged feeds answer
         // "not modified" and would never fill them in, so refetch everything once per new field.
         let backfillKey = "auxFeedBackfillVersion"
-        let backfillVersion = 2
+        let backfillVersion = 3
         if UserDefaults.standard.integer(forKey: backfillKey) < backfillVersion {
             let all = (try? context.fetch(FetchDescriptor<Podcast>())) ?? []
             for podcast in all {
@@ -235,14 +249,26 @@ enum FeedService {
         await refreshAll(context: context)
     }
 
-    /// Store previews nobody followed or listened to get removed on launch.
+    /// Store previews nobody did anything with get removed on launch. Playing, downloading, starring, bookmarking,
+    /// queueing or adding an episode to a playlist all count as doing something.
     static func cleanUpPreviews(context: ModelContext, keeping: String?) {
-        let previews = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { !$0.isSubscribed }))) ?? []
-        // Rated shows and audiobooks stay: ratings feed recommendations.
-        for podcast in previews where podcast.feedURL != keeping && podcast.rating == 0 && !podcast.isAudiobook {
-            let used = podcast.episodes.contains { $0.lastPlayedAt != nil || $0.localFileName != nil || $0.queueOrder != nil }
-            if !used { context.delete(podcast) }
+        let previews = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate {
+            !$0.isSubscribed && !$0.isAudiobook && $0.rating == 0
+        }))) ?? []
+        guard !previews.isEmpty else { return }
+
+        let used = (try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate {
+            $0.lastPlayedAt != nil || $0.localFileName != nil || $0.queueOrder != nil || $0.isStarred || $0.isPlayed || $0.hasLocalTranscript
+        }))) ?? []
+        var keep = Set(used.map(\.feedURL))
+        let lists = (try? context.fetch(FetchDescriptor<Playlist>())) ?? []
+        let marks = (try? context.fetch(FetchDescriptor<Bookmark>())) ?? []
+        let keys = Array(Set(lists.flatMap(\.episodeKeys) + marks.map(\.episodeKey)))
+        if !keys.isEmpty {
+            let kept = (try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate { keys.contains($0.key) }))) ?? []
+            keep.formUnion(kept.map(\.feedURL))
         }
+        for podcast in previews where podcast.feedURL != keeping && !keep.contains(podcast.feedURL) { context.delete(podcast) }
         try? context.save()
     }
 
@@ -295,7 +321,7 @@ enum FeedService {
                     podcast.etag = etag
                     podcast.lastModified = lastModified
                     podcast.lastRefreshed = .now
-                    apply(parsed, to: podcast, context: context)
+                    await apply(parsed, to: podcast, context: context)
                     result.added += 1
                 } else {
                     result.failed.append(url)
@@ -317,7 +343,9 @@ enum FeedService {
         return podcast
     }
 
-    static func apply(_ parsed: ParsedFeed, to podcast: Podcast, context: ModelContext) {
+    /// Merges a feed into the library. Comparing it with what's saved happens in the background;
+    /// only real differences touch the main thread, a hundred episodes at a time.
+    static func apply(_ parsed: ParsedFeed, to podcast: Podcast, context: ModelContext) async {
         if !parsed.title.isEmpty, podcast.title != parsed.title { podcast.title = parsed.title }
         if !parsed.author.isEmpty, podcast.author != parsed.author { podcast.author = parsed.author }
         if !parsed.summary.isEmpty, podcast.summary != parsed.summary { podcast.summary = parsed.summary }
@@ -326,56 +354,77 @@ enum FeedService {
         if podcast.link != parsed.link { podcast.link = parsed.link }
         let podroll = parsed.podroll.joined(separator: "\n")
         if podcast.podrollURLs != podroll { podcast.podrollURLs = podroll }
-        if !parsed.contentHash.isEmpty, podcast.feedHash != parsed.contentHash { podcast.feedHash = parsed.contentHash }
+        if podcast.feedHash != parsed.contentHash { podcast.feedHash = parsed.contentHash }
+
+        let feedURL = podcast.feedURL
+        let container = context.container
+        let diff = await Task.detached(priority: .userInitiated) {
+            await FeedDiffer(modelContainer: container).diff(parsed, feedURL: feedURL)
+        }.value
+        guard !podcast.isDeleted else { return }
 
         let previousLatest = podcast.latestEpisodeDate
         let markNew = podcast.isSubscribed && previousLatest != nil
+        // Feeds without dates: a couple of unseen episodes are new, a whole page of them is a changed feed.
+        let undatedAreNew = diff.inserts.count <= 5
 
-        var existing: [String: Episode] = [:]
-        for episode in podcast.episodes { existing[episode.key] = episode }
-
-        var seen = Set<String>()
-        for item in parsed.items {
-            let key = podcast.feedURL + "#" + item.guid
-            guard seen.insert(key).inserted else { continue }
-
-            let episode: Episode
-            if let found = existing[key] {
-                episode = found
-            } else {
-                episode = Episode(key: key)
-                episode.feedURL = podcast.feedURL
+        for start in stride(from: 0, to: diff.inserts.count, by: 100) {
+            let batch = diff.inserts[start..<min(start + 100, diff.inserts.count)]
+            let keys = batch.map { feedURL + "#" + $0.guid }
+            let present = Set(((try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate { keys.contains($0.key) }))) ?? []).map(\.key))
+            for item in batch {
+                let key = feedURL + "#" + item.guid
+                guard !present.contains(key) else { continue }
+                let episode = Episode(key: key)
+                episode.feedURL = feedURL
                 episode.guid = item.guid
                 context.insert(episode)
                 episode.podcast = podcast
-                if markNew, let previousLatest, let date = item.pubDate, date > previousLatest {
-                    episode.isNew = true
+                fill(episode, from: item)
+                if markNew, let previousLatest {
+                    if let date = item.pubDate {
+                        if date > previousLatest { episode.isNew = true }
+                    } else if undatedAreNew {
+                        episode.isNew = true
+                        episode.pubDate = .now
+                    }
                 }
             }
-
-            if episode.title != item.title { episode.title = item.title }
-            if episode.summary != item.summary { episode.summary = item.summary }
-            if let date = item.pubDate, episode.pubDate != date { episode.pubDate = date }
-            if let duration = item.duration, episode.duration == 0 { episode.duration = duration }
-            if episode.audioURL != item.audioURL { episode.audioURL = item.audioURL }
-            if episode.artworkURL != item.artworkURL { episode.artworkURL = item.artworkURL }
-            if episode.chaptersURL != item.chaptersURL { episode.chaptersURL = item.chaptersURL }
-            if episode.transcriptURL != item.transcriptURL {
-                episode.transcriptURL = item.transcriptURL
-                episode.transcriptType = item.transcriptType
+            if diff.inserts.count > 100 { await Task.yield() }
+        }
+        for start in stride(from: 0, to: diff.updates.count, by: 100) {
+            let batch = diff.updates[start..<min(start + 100, diff.updates.count)]
+            let keys = batch.map { feedURL + "#" + $0.guid }
+            let found = (try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate { keys.contains($0.key) }))) ?? []
+            let byKey = Dictionary(found.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+            for item in batch {
+                if let episode = byKey[feedURL + "#" + item.guid] { fill(episode, from: item) }
             }
-            if episode.link != item.link { episode.link = item.link }
-            if episode.notesHTML != item.notesHTML { episode.notesHTML = item.notesHTML }
+            if diff.updates.count > 100 { await Task.yield() }
         }
 
-        let dates = parsed.items.compactMap(\.pubDate).sorted(by: >)
-        if podcast.episodeCount != seen.count { podcast.episodeCount = seen.count }
-        if let latest = dates.first { podcast.latestEpisodeDate = latest }
-        let cadence = cadence(for: dates)
-        if podcast.cadence != cadence { podcast.cadence = cadence }
+        if podcast.episodeCount != diff.count { podcast.episodeCount = diff.count }
+        if let latest = diff.latest, podcast.latestEpisodeDate != latest { podcast.latestEpisodeDate = latest }
+        if podcast.cadence != diff.cadence { podcast.cadence = diff.cadence }
     }
 
-    static func cadence(for dates: [Date]) -> String {
+    private static func fill(_ episode: Episode, from item: ParsedItem) {
+        if episode.title != item.title { episode.title = item.title }
+        if episode.summary != item.summary { episode.summary = item.summary }
+        if let date = item.pubDate, episode.pubDate != date { episode.pubDate = date }
+        if let duration = item.duration, episode.duration == 0 { episode.duration = duration }
+        if episode.audioURL != item.audioURL { episode.audioURL = item.audioURL }
+        if episode.artworkURL != item.artworkURL { episode.artworkURL = item.artworkURL }
+        if episode.chaptersURL != item.chaptersURL { episode.chaptersURL = item.chaptersURL }
+        if episode.transcriptURL != item.transcriptURL {
+            episode.transcriptURL = item.transcriptURL
+            episode.transcriptType = item.transcriptType
+        }
+        if episode.link != item.link { episode.link = item.link }
+        if episode.notesHTML != item.notesHTML { episode.notesHTML = item.notesHTML }
+    }
+
+    nonisolated static func cadence(for dates: [Date]) -> String {
         guard dates.count >= 3 else { return "" }
         let recent = Array(dates.prefix(11))
         var gaps: [Double] = []
@@ -391,5 +440,46 @@ enum FeedService {
         case ..<45: return "Monthly"
         default: return "Occasional"
         }
+    }
+}
+
+/// What a freshly read feed changes, worked out against the saved library.
+struct FeedDiff: Sendable {
+    var inserts: [ParsedItem] = []
+    var updates: [ParsedItem] = []
+    var count = 0
+    var latest: Date?
+    var cadence = ""
+}
+
+@ModelActor
+actor FeedDiffer {
+    func diff(_ parsed: ParsedFeed, feedURL: String) -> FeedDiff {
+        var result = FeedDiff()
+        let descriptor = FetchDescriptor<Episode>(predicate: #Predicate { $0.feedURL == feedURL })
+        var saved: [String: Episode] = [:]
+        for episode in (try? modelContext.fetch(descriptor)) ?? [] { saved[episode.guid] = episode }
+
+        var seen = Set<String>()
+        for item in parsed.items where seen.insert(item.guid).inserted {
+            guard let episode = saved[item.guid] else {
+                result.inserts.append(item)
+                continue
+            }
+            let same = episode.title == item.title && episode.summary == item.summary
+                && (item.pubDate == nil || episode.pubDate == item.pubDate)
+                && (item.duration == nil || episode.duration != 0)
+                && episode.audioURL == item.audioURL && episode.artworkURL == item.artworkURL
+                && episode.chaptersURL == item.chaptersURL && episode.transcriptURL == item.transcriptURL
+                && episode.link == item.link && episode.notesHTML == item.notesHTML
+            if !same { result.updates.append(item) }
+        }
+        // An episode dated in the future would stop every later one from counting as new.
+        let tomorrow = Date().addingTimeInterval(86_400)
+        let dates = parsed.items.compactMap(\.pubDate).filter { $0 < tomorrow }.sorted(by: >)
+        result.count = seen.count
+        result.latest = dates.first
+        result.cadence = FeedService.cadence(for: dates)
+        return result
     }
 }

@@ -82,6 +82,11 @@ final class Podcast {
         if let customArtworkFile {
             return ArtworkFiles.directory.appendingPathComponent(customArtworkFile).absoluteString
         }
+        // Book covers are saved as full paths, and the app's folder can move when it's reinstalled.
+        // Only the file name is trusted.
+        if let artworkURL, artworkURL.hasPrefix("file:"), let url = URL(string: artworkURL) {
+            return ArtworkFiles.directory.appendingPathComponent(url.lastPathComponent).absoluteString
+        }
         return artworkURL
     }
 
@@ -135,6 +140,10 @@ final class Episode {
     var skippedChapters: String = ""
     /// A transcript (the feed's or one made on the phone) is saved for search, chapters and ads.
     var hasLocalTranscript: Bool = false
+    /// You removed this download (or the storage limit did), so auto-download doesn't fetch it again.
+    var skipAutoDownload: Bool = false
+    /// You brought this back from the archive, so the archive rules leave it alone.
+    var keepOutOfArchive: Bool = false
 
     var podcast: Podcast?
 
@@ -231,7 +240,7 @@ extension Episode {
     /// Custom show artwork wins over episode artwork, so a show you restyled looks the same everywhere.
     var artwork: String? {
         if podcast?.customArtworkFile != nil { return podcast?.displayArtwork }
-        return artworkURL ?? podcast?.artworkURL
+        return artworkURL ?? podcast?.displayArtwork
     }
     var showTitle: String { podcast?.displayTitle ?? "" }
     var isBook: Bool { !bookFiles.isEmpty }

@@ -77,6 +77,7 @@ enum Library {
     static func archive(_ episode: Episode) {
         episode.isArchived = true
         episode.archivedAt = .now
+        episode.keepOutOfArchive = false
         episode.isNew = false
         episode.queueOrder = nil
         removeDownload(episode)
@@ -85,6 +86,8 @@ enum Library {
     static func unarchive(_ episode: Episode) {
         episode.isArchived = false
         episode.archivedAt = nil
+        // Otherwise Keep Latest would put it straight back.
+        episode.keepOutOfArchive = true
     }
 
     private static func removeDownload(_ episode: Episode) {
@@ -106,7 +109,8 @@ enum Library {
 
             let newestFirst = show.episodes.sorted { $0.pubDate > $1.pubDate }
             for (index, episode) in newestFirst.enumerated() where !episode.isArchived {
-                if episode.key == playingKey || episode.inQueue || episode.isStarred || episode.hasProgress { continue }
+                if episode.key == playingKey || episode.inQueue || episode.isStarred || episode.hasProgress
+                    || episode.keepOutOfArchive { continue }
                 var shouldArchive = false
                 if episode.isPlayed, playedDays >= 0 {
                     let since = episode.lastPlayedAt ?? episode.pubDate
@@ -126,17 +130,28 @@ enum Library {
     /// Downloads the newest unplayed episodes of shows set to auto-download, and Up Next if chosen.
     static func autoDownload(context: ModelContext, downloads: DownloadManager) {
         if LibrarySettings.wifiOnly && !NetworkStatus.shared.isOnWiFi { return }
+        // Stop at the storage limit. Downloading past it only means deleting and downloading again on the next refresh.
+        var room = LibrarySettings.storageLimitGB > 0
+            ? Int64(LibrarySettings.storageLimitGB) * 1_000_000_000 - downloads.bytesOnDisk : Int64.max
+        func fetch(_ episode: Episode) {
+            guard !downloads.isDownloading(episode) else { return }
+            // About 128 kbps, the usual size of a podcast; an hour when the length isn't known.
+            let size = Int64((episode.duration > 0 ? episode.duration : 3600) * 16_000)
+            guard room > size else { return }
+            room -= size
+            downloads.download(episode)
+        }
         let shows = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { $0.isSubscribed && $0.autoDownload }))) ?? []
         for show in shows {
             let wanted = show.episodes
                 .filter { !$0.isPlayed && !$0.isArchived }
                 .sorted { $0.pubDate > $1.pubDate }
                 .prefix(LibrarySettings.perShow)
-            for episode in wanted where !episode.isDownloaded { downloads.download(episode) }
+            for episode in wanted where !episode.isDownloaded && !episode.skipAutoDownload { fetch(episode) }
         }
         if LibrarySettings.downloadUpNext {
             let queued = (try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate { $0.queueOrder != nil }))) ?? []
-            for episode in queued where !episode.isDownloaded && !episode.isBook { downloads.download(episode) }
+            for episode in queued where !episode.isDownloaded && !episode.isBook && !episode.skipAutoDownload { fetch(episode) }
         }
     }
 
@@ -173,6 +188,7 @@ enum Library {
         }
         for episode in order where total > limit {
             total -= sizes[episode.key] ?? 0
+            if !episode.isPlayed { episode.skipAutoDownload = true }
             removeDownload(episode)
         }
     }
@@ -333,8 +349,10 @@ final class BadgeCounts {
         pending = Task { [weak self] in
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled else { return }
-            let counter = BadgeCounter(modelContainer: container)
-            let (new, unplayed) = await counter.counts()
+            // Made on a background thread on purpose: a model actor works on the thread type it was created on.
+            let (new, unplayed) = await Task.detached(priority: .utility) {
+                await BadgeCounter(modelContainer: container).counts()
+            }.value
             guard !Task.isCancelled, let self else { return }
             if self.newCounts != new { self.newCounts = new }
             if self.unplayedCounts != unplayed { self.unplayedCounts = unplayed }

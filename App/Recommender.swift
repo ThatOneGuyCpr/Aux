@@ -210,8 +210,12 @@ final class Recommender {
 
     /// Reads your library on a background thread, so opening Browse never waits on it.
     func buildTaste(context: ModelContext) async -> Taste {
-        let reader = TasteReader(modelContainer: context.container)
-        return await reader.taste(notInterested: notInterested)
+        // Made on a background thread on purpose: a model actor works on the thread type it was created on.
+        let container = context.container
+        let hidden = notInterested
+        return await Task.detached(priority: .userInitiated) {
+            await TasteReader(modelContainer: container).taste(notInterested: hidden)
+        }.value
     }
 
     // MARK: Building (off the main actor)
@@ -440,8 +444,10 @@ final class Recommender {
     /// Shows like one show: its podroll, its makers' other shows, and its category's chart.
     func similar(to podcast: Podcast, context: ModelContext) async -> [Pick] {
         if let cached = similarCache[podcast.feedURL] { return cached }
-        let reader = TasteReader(modelContainer: context.container)
-        var exclude = await reader.excluded()
+        let container = context.container
+        var exclude = await Task.detached(priority: .userInitiated) {
+            await TasteReader(modelContainer: container).excluded()
+        }.value
         exclude.formUnion(notInterested)
         exclude.insert(podcast.feedURL)
         let seed = TasteShow(feedURL: podcast.feedURL, title: podcast.displayTitle, author: podcast.author,

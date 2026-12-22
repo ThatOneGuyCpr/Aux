@@ -12,7 +12,8 @@ final class UndoCenter {
     struct Offer: Identifiable {
         let id = UUID()
         let message: String
-        let undo: () -> Void
+        /// nil for a plain note with nothing to take back.
+        let undo: (() -> Void)?
         /// Runs once the offer is gone without being used (for example, actually deleting a file).
         let commit: (() -> Void)?
     }
@@ -31,11 +32,23 @@ final class UndoCenter {
         }
     }
 
+    /// A short message in the same spot, with no Undo.
+    func notify(_ message: String) {
+        finish()
+        let new = Offer(message: message, undo: nil, commit: nil)
+        withAnimation(.snappy) { offer = new }
+        timer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, let self, self.offer?.id == new.id else { return }
+            self.finish()
+        }
+    }
+
     func undo() {
-        guard let current = offer else { return }
+        guard let current = offer, let undo = current.undo else { return }
         timer?.cancel()
         withAnimation(.snappy) { offer = nil }
-        current.undo()
+        undo()
     }
 
     /// Lets the current offer go: what was done stays done.
@@ -49,6 +62,7 @@ final class UndoCenter {
 
 /// The undo bar. Sits above the mini player.
 struct UndoBar: View {
+    var edge: Edge = .bottom
     private var center: UndoCenter { .shared }
 
     var body: some View {
@@ -56,9 +70,11 @@ struct UndoBar: View {
             HStack(spacing: 12) {
                 Text(offer.message).font(.subheadline.weight(.medium)).lineLimit(2)
                 Spacer(minLength: 8)
-                Button("Undo") { center.undo() }
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Color.auxRed)
+                if offer.undo != nil {
+                    Button("Undo") { center.undo() }
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Color.auxRed)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -66,12 +82,11 @@ struct UndoBar: View {
             .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
             .padding(.horizontal, 16)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(.move(edge: edge).combined(with: .opacity))
             .gesture(DragGesture(minimumDistance: 10).onEnded { drag in
-                if drag.translation.height > 10 { center.finish() }
+                if edge == .top ? drag.translation.height < -10 : drag.translation.height > 10 { center.finish() }
             })
-            .accessibilityElement(children: .combine)
-            .accessibilityAction(named: "Undo") { center.undo() }
+            .accessibilityElement(children: .contain)
         }
     }
 }
@@ -148,6 +163,8 @@ enum Undoable {
         for episode in targets { engine.markPlayed(episode) }
         UndoCenter.shared.offer(message) {
             for snapshot in snapshots { snapshot.restore() }
+            // The player was sent back to the start, so put it back where it was too.
+            if let playing = snapshots.first(where: { engine.isCurrent($0.episode) }) { engine.seek(to: playing.position) }
         }
     }
 
@@ -162,7 +179,12 @@ enum Undoable {
 
     static func removeDownload(_ episode: Episode) {
         guard let aside = PendingDeletes.set(aside: episode) else { return }
-        UndoCenter.shared.offer("Download removed", undo: aside.restore, commit: aside.delete)
+        // You took it off the phone, so auto-download leaves it alone from here.
+        episode.skipAutoDownload = true
+        UndoCenter.shared.offer("Download removed", undo: {
+            aside.restore()
+            episode.skipAutoDownload = false
+        }, commit: aside.delete)
     }
 
     static func archive(_ episode: Episode) {

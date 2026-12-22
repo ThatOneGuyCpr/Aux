@@ -110,8 +110,9 @@ final class ListeningStats {
     /// One time: counts episodes you finished before stats existed, by the day you last played them.
     func seedIfNeeded(container: ModelContainer) async {
         guard !data.seeded else { return }
-        let reader = StatsSeeder(modelContainer: container)
-        let finished = await reader.finished()
+        let finished = await Task.detached(priority: .utility) {
+            await StatsSeeder(modelContainer: container).finished()
+        }.value
         var days = data.days
         var titles = data.titles
         for item in finished {
@@ -127,6 +128,15 @@ final class ListeningStats {
         }
         data.days = days
         data.titles = titles
+        data.seeded = true
+        dirty = true
+        save()
+    }
+
+    /// Adds a backup's history. Where both have a day, the fuller one wins.
+    func merge(_ other: StatsData) {
+        for (key, day) in other.days where day.seconds > (data.days[key]?.seconds ?? 0) { data.days[key] = day }
+        for (feed, title) in other.titles where data.titles[feed] == nil { data.titles[feed] = title }
         data.seeded = true
         dirty = true
         save()

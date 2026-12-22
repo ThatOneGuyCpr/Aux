@@ -352,6 +352,8 @@ final class AdMatcher {
     private(set) var working: String?
     @ObservationIgnored private var queue: [String] = []
     @ObservationIgnored private var running = false
+    /// Files that couldn't be read this session, or are too short to bother with.
+    @ObservationIgnored private var failed: Set<String> = []
     @ObservationIgnored private var container: ModelContainer?
     @ObservationIgnored private weak var engine: PlayerEngine?
 
@@ -380,8 +382,13 @@ final class AdMatcher {
     /// Queues unplayed downloads in shows that mark or skip ads.
     func schedule(_ episodes: [Episode]) {
         guard Self.enabled else { return }
-        let known = Set(FingerprintStore.index().map(\.key))
-        for episode in episodes where episode.isDownloaded && !known.contains(episode.key) && !queue.contains(episode.key) {
+        let known = Dictionary(FingerprintStore.index().map { ($0.key, $0.audioBytes) }, uniquingKeysWith: { a, _ in a })
+        for episode in episodes where episode.isDownloaded && !failed.contains(episode.key) && !queue.contains(episode.key) {
+            // Done already, unless this download is a different copy from the one that was matched.
+            if let bytes = known[episode.key] {
+                let size = Self.fileSize(episode.localURL)
+                if size == 0 || bytes == 0 || abs(Double(size - bytes)) / Double(bytes) < 0.01 { continue }
+            }
             queue.append(episode.key)
         }
         guard !running, !queue.isEmpty else { return }
@@ -415,7 +422,10 @@ final class AdMatcher {
         let started = Date()
         do {
             let hashes = try await Task.detached(priority: .utility) { try await Fingerprinter.fingerprint(file: file) }.value
-            guard hashes.count > Int(Fingerprinter.framesPerSecond * 60) else { return }
+            guard hashes.count > Int(Fingerprinter.framesPerSecond * 60) else {
+                failed.insert(key)
+                return
+            }
             let meta = FingerprintMeta(key: key, feedURL: feedURL, created: Date(), frames: hashes.count, audioBytes: bytes)
             let result = await Task.detached(priority: .utility) { () -> (target: [AdRange], mirrored: [(String, [AdRange], Int64)]) in
                 FingerprintStore.save(hashes, meta: meta)
@@ -430,6 +440,7 @@ final class AdMatcher {
             AuxLog.info(String(format: "Matched audio for %@ in %.1fs: %d repeated stretch%@", episode.title,
                                Date().timeIntervalSince(started), result.target.count, result.target.count == 1 ? "" : "es"))
         } catch {
+            failed.insert(key)
             AuxLog.warning("Couldn't fingerprint \(episode.title): \(error.localizedDescription)")
         }
     }

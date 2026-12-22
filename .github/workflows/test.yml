@@ -1,0 +1,55 @@
+name: Test
+
+# Runs on the dev branch: tests in the simulator, then a picture of every screen.
+on:
+  push:
+    branches: [dev]
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Boot an iPhone
+        run: |
+          xcrun simctl list devices available | grep iPhone || true
+          for name in "iPhone 17e" "iPhone 16e" "iPhone 17" "iPhone 16"; do
+            ID=$(xcrun simctl list devices available | grep -m1 "$name (" | grep -oE '[0-9A-F-]{36}' || true)
+            if [ -n "$ID" ]; then break; fi
+          done
+          echo "Using $name $ID"
+          echo "SIM=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID" || true
+          xcrun simctl bootstatus "$ID" -b
+      - name: Build for testing
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Aux.xcodeproj -scheme Aux -destination "id=$SIM" \
+            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|\.swift:[0-9]+:[0-9]+: warning|BUILD (SUCCEEDED|FAILED)" | sort -u || true
+          grep -q "TEST BUILD SUCCEEDED" build.log
+      - name: Test
+        id: tests
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project Aux.xcodeproj -scheme Aux -destination "id=$SIM" \
+            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|Test Case .*(passed|failed)|Longest|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Fatal|crash"
+      - name: Screenshots
+        run: |
+          xcrun simctl install booted dd/Build/Products/Debug-iphonesimulator/Aux.app
+          bash Scripts/screenshots.sh shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results
+          path: |
+            shots
+            *.log
+      - name: Fail if tests failed
+        if: steps.tests.outcome == 'failure'
+        run: exit 1

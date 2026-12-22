@@ -43,3 +43,29 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Midnight AppIcon-Paper AppIcon-Indigo AppIcon-Gold"
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+
+  # Tests run in the iPhone simulator on GitHub (dev branch). They aren't part of the app.
+  AuxTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: Aux
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.auxpod.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Aux.app/Aux"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+schemes:
+  Aux:
+    build:
+      targets:
+        Aux: all
+        AuxTests: [test]
+    test:
+      config: Debug
+      targets:
+        - AuxTests

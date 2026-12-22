@@ -148,6 +148,9 @@ struct LibraryBackup: Codable {
         var queueOrder: Int?
         var isStarred: Bool?
         var isArchived: Bool?
+        // Added in 0.12.
+        var starredAt: Date?
+        var skippedChapters: String?
     }
 
     var app = "Aux"
@@ -158,6 +161,10 @@ struct LibraryBackup: Codable {
     var episodes: [EpisodeState]
     var playlists: [PlaylistBackup]?
     var bookmarks: [BookmarkBackup]?
+    // Added in 0.12: settings, listening history, and audiobook progress and notes.
+    var settings: Data?
+    var stats: StatsData?
+    var books: [BookState]?
 
     static func decode(_ data: Data) -> LibraryBackup? {
         let decoder = JSONDecoder()
@@ -215,7 +222,8 @@ final class LibraryTransfer {
         let states = touched.filter { !$0.isBook }.map {
             LibraryBackup.EpisodeState(feedURL: $0.feedURL, guid: $0.guid, position: $0.position, isPlayed: $0.isPlayed,
                                        isNew: $0.isNew, lastPlayedAt: $0.lastPlayedAt, queueOrder: $0.queueOrder,
-                                       isStarred: $0.isStarred, isArchived: $0.isArchived)
+                                       isStarred: $0.isStarred, isArchived: $0.isArchived, starredAt: $0.starredAt,
+                                       skippedChapters: $0.skippedChapters.isEmpty ? nil : $0.skippedChapters)
         }
         var backup = LibraryBackup(created: .now, playbackRate: rate, shows: shows, episodes: states)
         let lists = (try? context.fetch(FetchDescriptor<Playlist>())) ?? []
@@ -228,6 +236,9 @@ final class LibraryTransfer {
             LibraryBackup.BookmarkBackup(episodeKey: $0.episodeKey, time: $0.time, note: $0.note, createdAt: $0.createdAt,
                                          episodeTitle: $0.episodeTitle, showTitle: $0.showTitle)
         }
+        backup.settings = SettingsBackup.export()
+        backup.stats = ListeningStats.shared.data
+        backup.books = BookMemory.export(context: context)
 
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -411,8 +422,9 @@ final class LibraryTransfer {
             if episode.queueOrder == nil, let order = state.queueOrder { episode.queueOrder = order }
             if state.isStarred == true, !episode.isStarred {
                 episode.isStarred = true
-                episode.starredAt = .now
+                episode.starredAt = state.starredAt ?? .now
             }
+            if let skipped = state.skippedChapters, episode.skippedChapters.isEmpty { episode.skippedChapters = skipped }
             if state.isArchived == true, !episode.isArchived, episode.queueOrder == nil {
                 episode.isArchived = true
                 episode.archivedAt = .now
@@ -462,13 +474,25 @@ final class LibraryTransfer {
             mark.showTitle = saved.showTitle
             context.insert(mark)
         }
+        let books = BookMemory.restore(backup.books ?? [], context: context)
         try? context.save()
+        if let settings = backup.settings {
+            SettingsBackup.restore(settings)
+            Appearance.shared.reload()
+            engine.applySkipSettings()
+            engine.applyRemoteSettings()
+            engine.applyEffects()
+        }
+        if let stats = backup.stats { ListeningStats.shared.merge(stats) }
         if backup.playbackRate > 0 { engine.setGlobalRate(backup.playbackRate) }
         engine.restoreIfIdle()
 
         failures = first.failed + second.failed
         status = "Restored \(first.added) show\(first.added == 1 ? "" : "s") and progress on \(restored) episode\(restored == 1 ? "" : "s")" +
             (failures.isEmpty ? "." : ". \(failures.count) feed\(failures.count == 1 ? "" : "s") couldn't be loaded.")
+        if books.waiting > 0 {
+            status? += " Add your \(books.waiting == 1 ? "audiobook" : "\(books.waiting) audiobooks") again from Files to pick up where you left off."
+        }
         busy = false
     }
 }

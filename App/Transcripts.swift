@@ -1,3 +1,4 @@
+import AVFoundation
 import CryptoKit
 import Foundation
 import NaturalLanguage
@@ -431,6 +432,13 @@ enum TranscriptAnalysis {
         }
     }
 
+    /// Whether a transcript's last words land near the end of the audio. When ads were added after the transcript
+    /// was made, the audio runs longer and every time past the first ad is wrong.
+    static func linesUp(_ segments: [TranscriptSegment], duration: Double) -> Bool {
+        guard duration > 0, let last = segments.map(\.start).max(), last >= 0 else { return true }
+        return last <= duration + 5 && duration - last <= 50
+    }
+
     /// Turns feed transcript cues into segments with end times.
     static func segments(from cues: [TranscriptCue], duration: Double) -> [TranscriptSegment] {
         var result: [TranscriptSegment] = []
@@ -607,14 +615,26 @@ final class Transcriber {
         var segments: [TranscriptSegment] = []
         var audioBytes: Int64?
 
+        // The real length of the download, since the feed's own figure usually leaves out inserted ads.
+        var realDuration = duration
+        if let local = episode.localURL, let loaded = try? await AVURLAsset(url: local).load(.duration), loaded.isNumeric, loaded.seconds > 0 {
+            realDuration = loaded.seconds
+        }
+        var fallback: [TranscriptSegment] = []
+
         // 1. The show's own transcript, if it has a timed one.
         if let url = episode.transcriptURL {
             phases[key] = .downloading
             if let cues = try? await TranscriptLoader.load(url: url, type: episode.transcriptType) {
                 let fromFeed = TranscriptAnalysis.segments(from: cues, duration: duration)
                 if fromFeed.contains(where: { $0.start >= 0 }) {
-                    segments = fromFeed
-                    source = "feed"
+                    // One that doesn't line up with this copy is fine to read but wrong for ads, so listen to the audio instead.
+                    if episode.isDownloaded, !TranscriptAnalysis.linesUp(fromFeed, duration: realDuration) {
+                        fallback = fromFeed
+                    } else {
+                        segments = fromFeed
+                        source = "feed"
+                    }
                 }
             }
         }
@@ -649,8 +669,12 @@ final class Transcriber {
                 }.value
             } catch {
                 if let temporary { try? FileManager.default.removeItem(at: temporary) }
-                fail(key, (error as? LocalizedError)?.errorDescription ?? "Transcription failed")
-                return
+                guard !fallback.isEmpty else {
+                    fail(key, (error as? LocalizedError)?.errorDescription ?? "Transcription failed")
+                    return
+                }
+                segments = fallback
+                source = "feed"
             }
             // Keep the copy that was transcribed as the episode's download, so what plays later is the same
             // audio the times were worked out from (shows that insert ads on the fly vary them per copy).
@@ -770,19 +794,29 @@ struct TranscriptHit: Identifiable, Hashable, Sendable {
 
 /// Searches every saved transcript. Files are read once, off the main thread.
 actor TranscriptIndex {
-    private var cache: [String: (episode: String, show: String, segments: [TranscriptSegment])]?
+    private struct Entry {
+        var key: String
+        var episode: String
+        var show: String
+        var created: Date
+        var segments: [TranscriptSegment]
+    }
+    private var cache: [Entry]?
 
     func invalidate() { cache = nil }
 
-    private func load() -> [String: (episode: String, show: String, segments: [TranscriptSegment])] {
+    /// Newest transcripts first, so results come back in the same order every time.
+    private func load() -> [Entry] {
         if let cache { return cache }
-        var built: [String: (episode: String, show: String, segments: [TranscriptSegment])] = [:]
+        var built: [Entry] = []
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         for file in TranscriptStore.allFiles() {
             guard let data = try? Data(contentsOf: file), let transcript = try? decoder.decode(StoredTranscript.self, from: data) else { continue }
-            built[transcript.key] = (transcript.episodeTitle, transcript.showTitle, transcript.segments)
+            built.append(Entry(key: transcript.key, episode: transcript.episodeTitle, show: transcript.showTitle,
+                               created: transcript.created, segments: transcript.segments))
         }
+        built.sort { $0.created > $1.created }
         cache = built
         return built
     }
@@ -791,16 +825,28 @@ actor TranscriptIndex {
         let needle = term.trimmingCharacters(in: .whitespacesAndNewlines)
         guard needle.count >= 3 else { return [] }
         var hits: [TranscriptHit] = []
-        for (key, entry) in load() {
+        let spansWords = needle.contains(" ")
+        for entry in load() {
             var perEpisode = 0
-            for segment in entry.segments {
-                guard let range = segment.text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) else { continue }
-                let lower = segment.text.index(range.lowerBound, offsetBy: -60, limitedBy: segment.text.startIndex) ?? segment.text.startIndex
-                let upper = segment.text.index(range.upperBound, offsetBy: 80, limitedBy: segment.text.endIndex) ?? segment.text.endIndex
-                var snippet = String(segment.text[lower..<upper]).trimmingCharacters(in: .whitespaces)
-                if lower > segment.text.startIndex { snippet = "…" + snippet }
-                if upper < segment.text.endIndex { snippet += "…" }
-                hits.append(TranscriptHit(key: key, episodeTitle: entry.episode, showTitle: entry.show,
+            for (index, segment) in entry.segments.enumerated() {
+                var text = segment.text
+                var range = text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive])
+                if range == nil, spansWords, index + 1 < entry.segments.count {
+                    // A phrase can start at the end of one line and finish on the next.
+                    let joined = text + " " + entry.segments[index + 1].text
+                    if let found = joined.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]),
+                       joined.distance(from: joined.startIndex, to: found.lowerBound) < text.count {
+                        text = joined
+                        range = found
+                    }
+                }
+                guard let range else { continue }
+                let lower = text.index(range.lowerBound, offsetBy: -60, limitedBy: text.startIndex) ?? text.startIndex
+                let upper = text.index(range.upperBound, offsetBy: 80, limitedBy: text.endIndex) ?? text.endIndex
+                var snippet = String(text[lower..<upper]).trimmingCharacters(in: .whitespaces)
+                if lower > text.startIndex { snippet = "…" + snippet }
+                if upper < text.endIndex { snippet += "…" }
+                hits.append(TranscriptHit(key: entry.key, episodeTitle: entry.episode, showTitle: entry.show,
                                           time: max(segment.start, 0), snippet: snippet))
                 perEpisode += 1
                 if perEpisode >= 3 { break }

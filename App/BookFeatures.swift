@@ -193,7 +193,9 @@ enum BookCatalog {
         let id = book.feedURL.replacingOccurrences(of: "aux-book://", with: "")
         let file = ArtworkFiles.directory.appendingPathComponent("book-\(id)-\(Int(Date().timeIntervalSince1970)).jpg")
         guard (try? jpeg.write(to: file, options: .atomic)) != nil else { return }
-        if let old = book.artworkURL.flatMap(URL.init(string:)), old.isFileURL { try? FileManager.default.removeItem(at: old) }
+        if let old = book.artworkURL.flatMap(URL.init(string:)), old.isFileURL {
+            try? FileManager.default.removeItem(at: ArtworkFiles.directory.appendingPathComponent(old.lastPathComponent))
+        }
         book.artworkURL = file.absoluteString
     }
 }

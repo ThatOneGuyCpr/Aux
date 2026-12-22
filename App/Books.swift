@@ -222,6 +222,7 @@ enum BookImporter {
         episode.duration = total
         episode.bookFiles = names.map { "\(id)/\($0)" }.joined(separator: "\n")
         episode.podcast = book
+        BookMemory.claim(book, context: context)
         return book
     }
 
