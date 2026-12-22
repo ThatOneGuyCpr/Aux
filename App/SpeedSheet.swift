@@ -36,8 +36,8 @@ struct SpeedSheet: View {
                         .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
                         .frame(height: 34)
-                        .background(Capsule().fill(on ? Color.primary : Color.primary.opacity(0.1)))
-                        .foregroundStyle(on ? Color(uiColor: .systemBackground) : Color.primary)
+                        .background(Capsule().fill(on ? Color.auxRed : Color.primary.opacity(0.1)))
+                        .foregroundStyle(on ? Color.white : Color.primary)
                 }
             }
             .buttonStyle(.plain)

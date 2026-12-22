@@ -34,7 +34,7 @@ struct ShowsView: View {
 
     private var columns: [GridItem] {
         let count = appearance.showsLayout == .smallGrid ? 3 : 2
-        return Array(repeating: GridItem(.flexible(), spacing: count == 3 ? 10 : 14), count: count)
+        return Array(repeating: GridItem(.flexible(), spacing: count == 3 ? 10 : 14, alignment: .top), count: count)
     }
 
     private var resume: Episode? {
@@ -281,7 +281,8 @@ private struct ResumeCard: View {
             ArtworkView(url: episode.artwork, cornerRadius: 10)
                 .frame(width: 60, height: 60)
             VStack(alignment: .leading, spacing: 3) {
-                Text("PICK UP WHERE YOU LEFT OFF")
+                Text("JUMP BACK IN")
+                    .lineLimit(1)
                     .font(.caption2.weight(.heavy)).tracking(0.8)
                     .foregroundStyle(Color.auxRed)
                 Text(episode.title).font(.subheadline.weight(.bold)).lineLimit(1)
@@ -422,7 +423,7 @@ struct SettingsView: View {
                     NavigationLink {
                         LibrarySettingsView()
                     } label: {
-                        Label("Library", systemImage: "books.vertical")
+                        Label("Library", systemImage: "square.stack")
                     }
                     NavigationLink {
                         ForYouSettingsView()

@@ -640,7 +640,7 @@ private struct ChaptersSheet: View {
                                         .foregroundStyle(skipped ? Color.secondary : (engine.currentChapter == chapter ? Color.auxRed : Color.primary))
                                         .strikethrough(skipped)
                                     Spacer()
-                                    Text(formatClock(chapter.start)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                                    Text(formatClock(chapter.start)).font(.subheadline.monospacedDigit()).foregroundStyle(Color.secondary)
                                 }
                             }
                             .buttonStyle(.borderless)

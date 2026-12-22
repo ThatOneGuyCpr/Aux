@@ -309,6 +309,12 @@ struct MiniPlayer: View {
                     .accessibilityHidden(true)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            // Over dark artwork the glass switches to white text, which washes out in a light theme.
+            if appearance.theme.isLight { Capsule().fill(appearance.theme.background.opacity(0.8)) }
+        }
+        .environment(\.colorScheme, appearance.theme.scheme)
         .contentShape(Rectangle())
         .onTapGesture {
             if engine.current != nil { router.nowPlayingPresented = true }

@@ -383,7 +383,7 @@ struct AudiobooksView: View {
                         if let title = group.title {
                             Text(title).font(.title3.weight(.bold)).padding(.top, 4)
                         }
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 20) {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)], spacing: 20) {
                             ForEach(group.books) { book in
                                 NavigationLink(value: Route.podcast(book)) {
                                     BookTile(book: book, seriesCount: seriesCounts[book.seriesName] ?? 0)

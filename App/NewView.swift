@@ -5,7 +5,7 @@ enum NewFilter: String, CaseIterable, Identifiable {
     case new = "New"
     case unplayed = "Unplayed"
     case downloaded = "Downloaded"
-    case upNext = "Up next"
+    case upNext = "Up Next"
     case starred = "Starred"
     case history = "History"
     case bookmarks = "Bookmarks"
@@ -17,7 +17,11 @@ struct NewView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Playlist.sortIndex) private var playlists: [Playlist]
     /// A built-in filter's name, or "pl:" plus a playlist's id.
+    #if DEBUG
+    @State private var selection = (RunMode.screen == "downloads" ? NewFilter.downloaded : RunMode.screen == "upnext" ? .upNext : .new).rawValue
+    #else
     @State private var selection = NewFilter.new.rawValue
+    #endif
     @State private var creating = false
 
     private var selectedPlaylist: Playlist? {
@@ -187,6 +191,14 @@ private struct EpisodeFeed<Chips: View>: View {
         .scrollContentBackground(.hidden)
         .background(Color.auxBackground)
         .episodeSelection(selection, all: visible)
+        #if DEBUG
+        .task {
+            guard RunMode.screen == "select" else { return }
+            try? await Task.sleep(for: .seconds(1))
+            selection.begin(with: visible.first)
+            if visible.count > 2 { selection.toggle(visible[2]) }
+        }
+        #endif
         .toolbar {
             if !visible.isEmpty, !selection.active {
                 ToolbarItem(placement: .topBarTrailing) {

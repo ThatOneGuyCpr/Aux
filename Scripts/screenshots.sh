@@ -47,18 +47,22 @@ shot show show ""
 shot episode episode ""
 shot books books ""
 shot book book ""
-shot player player ""
+WAIT=7 shot player player ""
 shot player-ad playerAd ""
 shot player-animated player "" -aux.nowPlayingStyle animated
-shot transcript player transcript
-shot queue player queue
-shot chapters player chapters
-shot effects player effects
-shot speed player speed
-shot bookmark player bookmark
-shot quote player quote
-shot select select ""
-shot settings shows settings
+WAIT=9 shot transcript player transcript
+WAIT=9 shot queue player queue
+WAIT=9 shot chapters player chapters
+WAIT=9 shot effects player effects
+WAIT=9 shot speed player speed
+WAIT=9 shot bookmark player bookmark
+WAIT=9 shot quote player quote
+WAIT=7 shot select select ""
+shot light-select select "" -aux.themeID light
+WAIT=9 shot light-speed player speed -aux.themeID light
+shot downloads downloads ""
+shot upnext upnext ""
+WAIT=7 shot settings shows settings
 shot undo undo ""
 for theme in light rose sand indigo forest ocean dark; do shot "theme-$theme" shows "" -aux.themeID $theme; done
 shot light-new new "" -aux.themeID light
@@ -69,7 +73,7 @@ shot compact new "" -aux.density compact
 shot list shows "" -aux.showsLayout list
 xcrun simctl ui booted content_size accessibility-large
 shot big-new new ""
-shot big-player player ""
+WAIT=9 shot big-player player ""
 shot big-show show ""
 shot big-books books ""
 xcrun simctl ui booted content_size large

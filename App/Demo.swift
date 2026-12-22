@@ -147,7 +147,7 @@ enum DemoLibrary {
         episode(3, 1)?.isStarred = true
         for (order, pair) in [(1, 0), (4, 0), (2, 0)].enumerated() { episode(pair.0, pair.1)?.queueOrder = order + 1 }
 
-        let books = [("The Lighthouse Accounts", "Mara Ellison", "The Coastline", 1.0, "lighthouse.fill", 0x2C3E50, 0x0B1118),
+        let books = [("The Lighthouse Accounts", "Mara Ellison", "The Coastline", 1.0, "sailboat.fill", 0x2C3E50, 0x0B1118),
                      ("Salt and Signal", "Mara Ellison", "The Coastline", 2.0, "antenna.radiowaves.left.and.right", 0x8E44AD, 0x2A0E38),
                      ("How to Read a River", "Tom Adeyemi", "", 0, "drop.fill", 0x2980B9, 0x0B2A40)]
         for (b, item) in books.enumerated() {
@@ -247,9 +247,11 @@ enum DemoLibrary {
             if screen == "playerAd" { engine.seek(to: 600 * 6.2 / 14) }
             engine.resume()
             router.nowPlayingPresented = true
-        case "select":
-            router.tab = .shows
-            if let podcast = show(1) { router.showsPath = [.podcast(podcast)] }
+        case "select", "upnext":
+            router.tab = .new
+        case "downloads":
+            router.tab = .new
+            for index in 1...5 { if let episode = show(index)?.episodes.first { DownloadManager.current?.download(episode) } }
         case "undo":
             router.tab = .new
             if let episode = show(3)?.episodes.first { Undoable.markPlayed(episode, engine: engine) }

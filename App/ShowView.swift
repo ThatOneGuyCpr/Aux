@@ -130,13 +130,6 @@ struct ShowView: View {
             Button("Unfollow", role: .destructive) { Undoable.unfollow(podcast) }
         }
         .sheet(isPresented: $showingSettings) { ShowSettingsView(podcast: podcast) }
-        #if DEBUG
-        .task {
-            guard RunMode.screen == "select" else { return }
-            try? await Task.sleep(for: .seconds(1))
-            selection.begin(with: episodes.first)
-        }
-        #endif
     }
 
     private var header: some View {
@@ -148,6 +141,7 @@ struct ShowView: View {
 
             VStack(spacing: 3) {
                 Text(podcast.displayTitle).font(.title2.weight(.heavy)).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 if !podcast.category.isEmpty {
                     Text(podcast.category).font(.callout.weight(.medium)).foregroundStyle(Color.auxRed)
                 }
@@ -158,16 +152,14 @@ struct ShowView: View {
                 Button {
                     if let latest = episodes.first { engine.play(latest) }
                 } label: {
-                    Label("Latest", systemImage: "play.fill").frame(maxWidth: .infinity)
+                    headerLabel("Latest", "play.fill")
                 }
                 .disabled(episodes.isEmpty)
 
                 Button {
                     if podcast.isSubscribed { confirmUnfollow = true } else { FeedService.follow(podcast) }
                 } label: {
-                    Label(podcast.isSubscribed ? "Following" : "Follow",
-                          systemImage: podcast.isSubscribed ? "checkmark" : "plus")
-                        .frame(maxWidth: .infinity)
+                    headerLabel(podcast.isSubscribed ? "Following" : "Follow", podcast.isSubscribed ? "checkmark" : "plus")
                 }
                 .sensoryFeedback(.success, trigger: podcast.isSubscribed)
 
@@ -192,6 +184,8 @@ struct ShowView: View {
                 .accessibilityAddTraits(podcast.rating == -1 ? .isSelected : [])
             }
             .font(.body.weight(.bold))
+            // Four buttons share this row, so very large text stops growing here.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .buttonStyle(HeaderButtonStyle())
             .sensoryFeedback(.selection, trigger: podcast.rating)
 
@@ -212,6 +206,16 @@ struct ShowView: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func headerLabel(_ title: String, _ icon: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: icon).font(.callout.weight(.bold))
+            Text(title).lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     private func refresh(force: Bool) async {

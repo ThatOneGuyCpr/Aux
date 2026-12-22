@@ -78,6 +78,7 @@ private struct SelectionBar: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(count == 0 ? "Tap episodes" : "\(count) selected").fontWeight(.semibold).monospacedDigit()
+                    .foregroundStyle(Color.primary)
                 Button("Done") { selection.end() }
                     .fontWeight(.bold)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -109,6 +110,8 @@ private struct SelectionBar: View {
         .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
+        // Five buttons in a row, so very large text stops growing here.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     @ViewBuilder private var more: some View {
@@ -159,8 +162,8 @@ private struct SelectionBar: View {
 
     private func label(_ title: String, _ icon: String) -> some View {
         VStack(spacing: 5) {
-            Image(systemName: icon).font(.title3)
-            Text(title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            Image(systemName: icon).font(.title3).frame(height: 26)
+            Text(title).font(.caption2.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
