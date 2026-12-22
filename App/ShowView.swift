@@ -22,6 +22,7 @@ struct ShowView: View {
     }
 
     @State private var showArchived = false
+    @State private var selection = EpisodeSelection()
 
     private var archivedCount: Int { episodes.reduce(0) { $0 + ($1.isArchived ? 1 : 0) } }
 
@@ -95,6 +96,8 @@ struct ShowView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button("Select Episodes", systemImage: "checklist") { selection.begin() }
+                        .disabled(episodes.isEmpty)
                     Button("Show Settings", systemImage: "slider.horizontal.3") { showingSettings = true }
                     Button("Refresh", systemImage: "arrow.clockwise") { Task { await refresh(force: true) } }
                     Button("Mark All as Played", systemImage: "checkmark.circle") {
@@ -112,6 +115,7 @@ struct ShowView: View {
                 .accessibilityLabel("More options")
             }
         }
+        .episodeSelection(selection, all: visibleEpisodes)
         .refreshable { await refresh(force: false) }
         .task(id: podcast.displayArtwork) {
             if let color = await ImageCache.shared.tint(podcast.displayArtwork) {
@@ -126,6 +130,13 @@ struct ShowView: View {
             Button("Unfollow", role: .destructive) { Undoable.unfollow(podcast) }
         }
         .sheet(isPresented: $showingSettings) { ShowSettingsView(podcast: podcast) }
+        #if DEBUG
+        .task {
+            guard RunMode.screen == "select" else { return }
+            try? await Task.sleep(for: .seconds(1))
+            selection.begin(with: episodes.first)
+        }
+        #endif
     }
 
     private var header: some View {
@@ -334,12 +345,10 @@ struct ShowSettingsView: View {
                 Section {
                     Toggle("Custom Speed", isOn: customSpeedOn)
                     if let speed = podcast.customSpeed {
-                        Picker("Speed", selection: Binding(get: { speed }, set: { newSpeed in
+                        SpeedStepper(speed: Binding(get: { speed }, set: { newSpeed in
                             podcast.customSpeed = newSpeed
                             if engine.current?.podcast?.feedURL == podcast.feedURL { engine.setRate(newSpeed) }
-                        })) {
-                            ForEach(PlayerEngine.speeds, id: \.self) { Text(formatSpeed($0)).tag($0) }
-                        }
+                        }))
                     }
                 } header: {
                     Text("Playback")
@@ -431,6 +440,18 @@ struct ShowSettingsView: View {
                 }
 
                 if !podcast.isAudiobook {
+                    Section {
+                        Picker("Add New Episodes", selection: Binding(get: { podcast.autoQueue }, set: { podcast.autoQueue = $0 })) {
+                            Text("Off").tag(0)
+                            Text("To the Bottom").tag(1)
+                            Text("To the Top").tag(2)
+                        }
+                    } header: {
+                        Text("Up Next")
+                    } footer: {
+                        Text("Puts each new episode in Up Next as it comes out.")
+                    }
+
                     Section {
                         Toggle("Auto-Download New Episodes", isOn: Binding(get: { podcast.autoDownload }, set: { podcast.autoDownload = $0 }))
                     } header: {

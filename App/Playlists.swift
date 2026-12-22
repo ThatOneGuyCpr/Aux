@@ -13,6 +13,7 @@ struct PlaylistFeed<Chips: View>: View {
     @State private var episodes: [Episode] = []
     @State private var editing = false
     @State private var askQueue = false
+    @State private var selection = EpisodeSelection()
 
     var body: some View {
         List {
@@ -74,6 +75,14 @@ struct PlaylistFeed<Chips: View>: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Color.auxBackground)
+        .episodeSelection(selection, all: episodes)
+        .toolbar {
+            if !episodes.isEmpty, !selection.active {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Select Episodes", systemImage: "checklist") { selection.begin() }
+                }
+            }
+        }
         .task(id: playlist.rulesJSON + playlist.episodeKeys.joined()) { reload() }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in reload() }
         .sheet(isPresented: $editing) { PlaylistEditor(playlist: playlist) { _ in reload() } }
@@ -305,7 +314,6 @@ struct BookmarksList<Chips: View>: View {
     let chips: Chips
     @Query(sort: \Bookmark.createdAt, order: .reverse) private var bookmarks: [Bookmark]
     @State private var editing: Bookmark?
-    @State private var draft = ""
 
     var body: some View {
         List {
@@ -326,7 +334,8 @@ struct BookmarksList<Chips: View>: View {
                 .listRowInsets(EdgeInsets(top: 8, leading: 18, bottom: 8, trailing: 18))
                 .listRowBackground(Color.clear)
                 .contextMenu {
-                    Button("Edit Note", systemImage: "pencil") { draft = mark.note; editing = mark }
+                    Button("Edit", systemImage: "pencil") { editing = mark }
+                    if !mark.quote.isEmpty { BookmarkCopyButton(bookmark: mark) }
                     Button("Delete", systemImage: "trash", role: .destructive) { context.delete(mark) }
                 }
             }
@@ -337,11 +346,7 @@ struct BookmarksList<Chips: View>: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Color.auxBackground)
-        .alert("Edit Note", isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
-            TextField("Note", text: $draft)
-            Button("Save") { editing?.note = draft; editing = nil }
-            Button("Cancel", role: .cancel) { editing = nil }
-        }
+        .sheet(item: $editing) { BookmarkEditor(bookmark: $0) }
     }
 }
 
@@ -362,6 +367,9 @@ struct BookmarkRow: View {
                 Text(showsEpisode ? "\(bookmark.showTitle) · \(formatClock(bookmark.time))" : formatClock(bookmark.time))
                     .font(showsEpisode ? .caption : .subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(showsEpisode ? .secondary : .primary)
+                if !bookmark.quote.isEmpty {
+                    Text("\u{201C}\(bookmark.quote)\u{201D}").font(.subheadline).lineLimit(showsEpisode ? 4 : nil)
+                }
                 if !bookmark.note.isEmpty {
                     Text(bookmark.note).font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -379,7 +387,6 @@ struct EpisodeBookmarks: View {
     let episode: Episode
     @Query private var bookmarks: [Bookmark]
     @State private var editing: Bookmark?
-    @State private var draft = ""
 
     init(episode: Episode) {
         self.episode = episode
@@ -399,25 +406,13 @@ struct EpisodeBookmarks: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button(mark.note.isEmpty ? "Add Note" : "Edit Note", systemImage: "square.and.pencil") {
-                            draft = mark.note
-                            editing = mark
-                        }
+                        Button("Edit", systemImage: "square.and.pencil") { editing = mark }
+                        if !mark.quote.isEmpty { BookmarkCopyButton(bookmark: mark) }
                         Button("Delete", systemImage: "trash", role: .destructive) { context.delete(mark) }
                     }
                 }
             }
-            .alert("Note at \(formatClock(editing?.time ?? 0))", isPresented: Binding(
-                get: { editing != nil }, set: { if !$0 { editing = nil } }
-            )) {
-                TextField("A quote, a thought", text: $draft, axis: .vertical)
-                Button("Save") {
-                    editing?.note = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-                    try? context.save()
-                    editing = nil
-                }
-                Button("Cancel", role: .cancel) { editing = nil }
-            }
+            .sheet(item: $editing) { BookmarkEditor(bookmark: $0) }
         }
     }
 }

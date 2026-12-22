@@ -1,4 +1,5 @@
 import AVFoundation
+import CryptoKit
 import ImageIO
 import CoreImage
 import CoreImage.CIFilterBuiltins
@@ -194,6 +195,8 @@ struct Chapter: Identifiable, Hashable, Sendable {
     let title: String
     /// Made from the transcript rather than supplied by the show.
     var generated = false
+    /// The chapter's own picture, when the show made one.
+    var image: String?
 }
 
 enum ChapterLoader {
@@ -202,8 +205,19 @@ enum ChapterLoader {
             let startTime: Double
             let title: String?
             let toc: Bool?
+            let img: String?
         }
         let chapters: [Item]
+    }
+
+    /// Pictures inside the audio file go to a cache folder iOS can empty whenever it needs the room.
+    private static func save(_ data: Data) -> String? {
+        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("ChapterArt", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = SHA256.hash(data: data).prefix(12).map { String(format: "%02x", $0) }.joined()
+        let file = folder.appendingPathComponent(name)
+        if !FileManager.default.fileExists(atPath: file.path), (try? data.write(to: file, options: .atomic)) == nil { return nil }
+        return file.absoluteString
     }
 
     /// Podcasting 2.0 chapters JSON first, then chapters embedded in the audio file.
@@ -214,7 +228,8 @@ enum ChapterLoader {
             let items = decoded.chapters.filter { $0.toc != false }.sorted { $0.startTime < $1.startTime }
             if !items.isEmpty {
                 return items.enumerated().map { Chapter(id: $0.offset, start: $0.element.startTime,
-                                                        title: $0.element.title ?? "Chapter \($0.offset + 1)") }
+                                                        title: $0.element.title ?? "Chapter \($0.offset + 1)",
+                                                        image: $0.element.img.flatMap { $0.isEmpty ? nil : $0 }) }
             }
         }
         guard let asset,
@@ -224,7 +239,12 @@ enum ChapterLoader {
         for (index, group) in groups.enumerated() {
             let titleItem = AVMetadataItem.metadataItems(from: group.items, filteredByIdentifier: .commonIdentifierTitle).first
             let title = (try? await titleItem?.load(.stringValue)) ?? nil
-            chapters.append(Chapter(id: index, start: group.timeRange.start.seconds, title: title ?? "Chapter \(index + 1)"))
+            var image: String?
+            if let art = AVMetadataItem.metadataItems(from: group.items, filteredByIdentifier: .commonIdentifierArtwork).first,
+               let data = (try? await art.load(.dataValue)) ?? nil {
+                image = save(data)
+            }
+            chapters.append(Chapter(id: index, start: group.timeRange.start.seconds, title: title ?? "Chapter \(index + 1)", image: image))
         }
         return chapters
     }
@@ -298,7 +318,8 @@ enum TranscriptLoader {
         return parts.reduce(0) { $0 * 60 + $1 }
     }
 
-    /// Joins short caption cues into readable paragraphs, breaking on speaker changes.
+    /// Joins short captions into sentences, breaking on speaker changes. Phrases like "brought to you by" often
+    /// straddle two captions, so nothing should read them one caption at a time.
     private static func merge(_ cues: [(Double?, String?, String)]) -> [TranscriptCue] {
         var result: [TranscriptCue] = []
         var start: Double?
@@ -310,15 +331,13 @@ enum TranscriptLoader {
             buffer = ""
         }
         for (cueStart, cueSpeaker, text) in cues {
-            let speakerChanged = cueSpeaker != nil && cueSpeaker != speaker
-            if speakerChanged || buffer.count > 280 {
+            if let cueSpeaker, cueSpeaker != speaker {
                 flush()
+                speaker = cueSpeaker
             }
-            if buffer.isEmpty {
-                start = cueStart
-                if let cueSpeaker { speaker = cueSpeaker }
-            }
+            if buffer.isEmpty { start = cueStart }
             buffer += buffer.isEmpty ? text : " " + text
+            if let last = buffer.last, ".?!".contains(last), buffer.count > 24 { flush() } else if buffer.count > 220 { flush() }
         }
         flush()
         return result

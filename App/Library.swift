@@ -9,18 +9,28 @@ final class NetworkStatus: @unchecked Sendable {
     private let monitor = NWPathMonitor()
     private let lock = NSLock()
     private var _onWiFi = false
+    private var listeners: [@Sendable () -> Void] = []
 
     var isOnWiFi: Bool {
         lock.lock(); defer { lock.unlock() }
         return _onWiFi
     }
 
+    func onChange(_ action: @escaping @Sendable () -> Void) {
+        lock.lock()
+        listeners.append(action)
+        lock.unlock()
+    }
+
     func start() {
         monitor.pathUpdateHandler = { [weak self] path in
             let wifi = path.status == .satisfied && !path.isExpensive && !path.isConstrained
             self?.lock.lock()
+            let changed = self?._onWiFi != wifi
             self?._onWiFi = wifi
+            let listeners = self?.listeners ?? []
             self?.lock.unlock()
+            if changed { listeners.forEach { $0() } }
         }
         monitor.start(queue: DispatchQueue(label: "aux.network"))
     }
@@ -139,7 +149,7 @@ enum Library {
             let size = Int64((episode.duration > 0 ? episode.duration : 3600) * 16_000)
             guard room > size else { return }
             room -= size
-            downloads.download(episode)
+            downloads.download(episode, automatic: true)
         }
         let shows = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { $0.isSubscribed && $0.autoDownload }))) ?? []
         for show in shows {
@@ -282,7 +292,7 @@ struct LibrarySettingsView: View {
             } header: {
                 Text("Auto-Download")
             } footer: {
-                Text("Turn auto-download on per show from its Show Settings. Downloads run when Aux opens and while it stays open; LiveContainer apps can't download in the background.")
+                Text("Turn auto-download on per show from its Show Settings. Downloads run while Aux is open or playing, three at a time, and pick up where they stopped.")
             }
 
             Section {

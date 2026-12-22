@@ -16,6 +16,7 @@ struct PlaybackSettingsView: View {
     @AppStorage(PlaybackSettings.autoplayKey) private var autoplay = "show"
     @AppStorage(PlaybackSettings.remoteNextKey) private var remoteNext = "skip"
     @AppStorage(PlaybackSettings.remotePreviousKey) private var remotePrevious = "skip"
+    @AppStorage(PlayerEngine.chapterArtKey) private var chapterArtwork = true
     @AppStorage(PlaybackSettings.sleepFadeKey) private var sleepFade = true
     @AppStorage(PlaybackSettings.sleepShakeKey) private var sleepShake = true
 
@@ -116,6 +117,12 @@ struct PlaybackSettingsView: View {
                 Text("Headphone Buttons")
             } footer: {
                 Text("For AirPods and wired headphones. Chapter options fall back to skipping when an episode has no chapters. If the lock screen swaps its skip buttons for track buttons after changing these, set both back to Skip.")
+            }
+
+            Section {
+                Toggle("Chapter Artwork", isOn: $chapterArtwork)
+            } footer: {
+                Text("Shows a chapter's own picture in the player and on the lock screen, when the podcast has them.")
             }
 
             Section {

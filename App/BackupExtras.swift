@@ -8,7 +8,7 @@ enum SettingsBackup {
     /// Tied to this phone or this install, or private: never backed up.
     private static let skipped: Set<String> = [
         "auxAutoBackupFolder", "auxLastAutoBackup", "auxCategoryArt", "auxLastRefreshAll", "auxFeedBackfillVersion",
-        "auxNotesBackfilled", "auxFollowedLiked", "aux.speechAuthAsked", "aux.crashedLastTime", "aux.pausedAt",
+        "auxNotesBackfilled", "auxFollowedLiked", "aux.speechAuthAsked", "aux.pendingDownloads", "aux.crashedLastTime", "aux.pausedAt",
     ]
 
     static func export(from defaults: UserDefaults = .standard) -> Data? {

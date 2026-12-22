@@ -195,6 +195,7 @@ struct RootView: View {
             await FeedService.refreshIfStale(context: context)
             // Give the network monitor a moment to report Wi-Fi before auto-downloads check it.
             try? await Task.sleep(for: .seconds(1))
+            downloads.resumePending()
             Library.maintain(context: context, downloads: downloads, playingKey: engine.current?.key)
             transfer.autoBackupIfDue(context: context, rate: engine.globalRate)
             await ListeningStats.shared.seedIfNeeded(container: context.container)

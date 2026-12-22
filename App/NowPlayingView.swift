@@ -13,9 +13,9 @@ struct NowPlayingView: View {
     @State private var showingChapters = false
     @State private var addingBookmark = false
     @State private var showingEffects = false
+    @State private var showingSpeed = false
     @State private var showingFullVideo = false
     @State private var bookmarkTime: Double = 0
-    @State private var bookmarkNote = ""
     @AppStorage(PlayerEngine.skipBackKey) private var skipBack = 15
     @AppStorage(PlayerEngine.skipForwardKey) private var skipForward = 30
 
@@ -42,22 +42,23 @@ struct NowPlayingView: View {
         .sheet(isPresented: $showingQueue) { UpNextSheet() }
         .sheet(isPresented: $showingChapters) { ChaptersSheet() }
         .sheet(isPresented: $showingEffects) { EffectsSheet() }
+        .sheet(isPresented: $showingSpeed) { SpeedSheet() }
         .fullScreenCover(isPresented: $showingFullVideo) { FullScreenVideo(player: engine.videoPlayer) }
         #if DEBUG
         .onAppear {
             switch RunMode.sheet {
-            case "transcript": showingTranscript = true
+            case "transcript", "quote": showingTranscript = true
             case "queue": showingQueue = true
             case "chapters": showingChapters = true
             case "effects": showingEffects = true
+            case "speed": showingSpeed = true
+            case "bookmark": startBookmark()
             default: break
             }
         }
         #endif
-        .alert("Bookmark at \(formatClock(bookmarkTime))", isPresented: $addingBookmark) {
-            TextField("Note (optional)", text: $bookmarkNote)
-            Button("Save") { engine.addBookmark(note: bookmarkNote, at: bookmarkTime) }
-            Button("Cancel", role: .cancel) {}
+        .sheet(isPresented: $addingBookmark) {
+            if let episode = engine.current { BookmarkEditor(episode: episode, time: bookmarkTime, lines: engine.spokenLines) }
         }
     }
 
@@ -94,7 +95,7 @@ struct NowPlayingView: View {
                         }
                 } else {
                     // The shadow comes from a plain shape behind the art: far cheaper to redraw while it scales.
-                    ArtworkView(url: episode.artwork, cornerRadius: 14)
+                    ArtworkView(url: engine.nowArtwork, cornerRadius: 14)
                         .background(
                             RoundedRectangle(cornerRadius: 14)
                                 .fill(.black)
@@ -219,20 +220,9 @@ struct NowPlayingView: View {
     private func playerButton(_ button: PlayerButton, episode: Episode) -> some View {
         switch button {
         case .speed:
-            Menu {
-                if engine.usesShowSpeed {
-                    Text(engine.isPlayingBook ? "Saved for this book only" : "Saved for this show only")
-                } else if engine.isPlayingBook {
-                    Text("Book speed, kept apart from podcasts")
-                }
-                Picker("Speed", selection: Binding(get: { engine.rate }, set: { engine.setRate($0) })) {
-                    ForEach(PlayerEngine.speeds, id: \.self) { speed in
-                        Text(formatSpeed(speed)).tag(speed)
-                    }
-                }
-            } label: {
+            Button { showingSpeed = true } label: {
                 Text(formatSpeed(engine.rate))
-                    .font(.footnote.weight(.heavy))
+                    .font(.footnote.weight(.heavy).monospacedDigit())
                     .padding(.horizontal, 10)
                     .frame(height: 32)
                     .overlay(Capsule().strokeBorder(.white.opacity(0.7), lineWidth: 1.5))
@@ -291,7 +281,6 @@ struct NowPlayingView: View {
 
     private func startBookmark() {
         bookmarkTime = engine.currentTime
-        bookmarkNote = ""
         addingBookmark = true
     }
 
@@ -392,6 +381,9 @@ private struct AdBanner: View {
                         .font(.subheadline.weight(.semibold).monospacedDigit())
                         .foregroundStyle(.yellow)
                     Spacer(minLength: 0)
+                    Button("Not an Ad") { engine.markNotAd(ad, goBack: false) }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.75))
                     // Mark Ads only points them out; Skip on Tap adds the button.
                     if engine.adMode == .tap {
                         Button("Skip Ad") { engine.skipAd() }
@@ -403,10 +395,21 @@ private struct AdBanner: View {
                     }
                 }
             } else if let notice = engine.adNotice {
-                Label(notice, systemImage: "forward.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.yellow)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 10) {
+                    Label(notice, systemImage: "forward.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.yellow)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    if let ad = engine.lastSkippedAd {
+                        Button("Not an Ad") { engine.markNotAd(ad, goBack: true) }
+                            .font(.subheadline.weight(.bold))
+                            .padding(.horizontal, 12)
+                            .frame(height: 32)
+                            .background(Capsule().fill(.white.opacity(0.18)))
+                            .accessibilityHint("Goes back and leaves this part alone from now on")
+                    }
+                }
             }
         }
         .frame(height: 32)
@@ -672,7 +675,7 @@ private struct UpNextSheet: View {
                 if let current = engine.current {
                     Section("Now Playing") { QueueRow(episode: current) }
                 }
-                Section("Up Next") {
+                Section {
                     if ordered.isEmpty {
                         Text("Long-press any episode and choose Add to Up Next.").foregroundStyle(.secondary)
                     }
@@ -685,6 +688,12 @@ private struct UpNextSheet: View {
                     .onDelete { offsets in
                         let items = ordered
                         for index in offsets { Undoable.removeFromQueue(items[index], engine: engine) }
+                    }
+                } header: {
+                    HStack {
+                        Text("Up Next")
+                        Spacer()
+                        if let total = QueueTime.line(ordered, engine: engine) { Text(total).monospacedDigit() }
                     }
                 }
             }
@@ -713,105 +722,6 @@ private struct QueueRow: View {
                 Text(episode.showTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
         }
-    }
-}
-
-private struct TranscriptView: View {
-    @Environment(PlayerEngine.self) private var engine
-    @Environment(\.dismiss) private var dismiss
-    let episode: Episode
-
-    @State private var cues: [TranscriptCue] = []
-    @State private var error: String?
-    @State private var follow = true
-    @State private var missing = false
-    @State private var fromDevice = false
-    private var transcriber: Transcriber { .shared }
-
-    private var activeID: Int? {
-        guard engine.isCurrent(episode) else { return nil }
-        return cues.last { ($0.start ?? .infinity) <= engine.currentTime }?.id
-    }
-
-    var body: some View {
-        NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 18) {
-                        if missing {
-                            TranscribePrompt(episode: episode)
-                        } else if cues.isEmpty && error == nil {
-                            ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
-                        }
-                        if let error {
-                            Text(error).foregroundStyle(.secondary)
-                        }
-                        if fromDevice, !cues.isEmpty {
-                            Label("Transcribed on your iPhone, so expect a few mistakes.", systemImage: "iphone")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                        ForEach(cues) { cue in
-                            VStack(alignment: .leading, spacing: 4) {
-                                if let speaker = cue.speaker {
-                                    Text(speaker.uppercased()).font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                                }
-                                Text(cue.text)
-                                    .font(.title3.weight(.semibold))
-                                    .foregroundStyle(cue.id == activeID ? Color.white : Color.white.opacity(0.45))
-                            }
-                            .id(cue.id)
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                if let start = cue.start {
-                                    if !engine.isCurrent(episode) { engine.play(episode) }
-                                    engine.seek(to: start)
-                                    follow = true
-                                }
-                            }
-                        }
-                    }
-                    .padding(20)
-                }
-                .onChange(of: activeID) { _, id in
-                    guard follow, let id else { return }
-                    withAnimation(.easeInOut) { proxy.scrollTo(id, anchor: .center) }
-                }
-                .simultaneousGesture(DragGesture().onChanged { _ in follow = false })
-            }
-            .navigationTitle("Transcript")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if !follow && activeID != nil {
-                        Button("Follow Along") { follow = true }
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
-        }
-        .task(id: transcriber.savedCount) { await load() }
-    }
-
-    /// The show's own transcript first, then one saved on the phone, otherwise an offer to make one.
-    private func load() async {
-        error = nil
-        if let url = episode.transcriptURL, let loaded = try? await TranscriptLoader.load(url: url, type: episode.transcriptType),
-           !loaded.isEmpty {
-            cues = loaded
-            missing = false
-            Transcriber.shared.keepFeedTranscript(loaded, for: episode)
-            return
-        }
-        if episode.hasLocalTranscript {
-            let key = episode.key
-            if let stored = await Task.detached(priority: .userInitiated, operation: { TranscriptStore.load(key) }).value {
-                cues = stored.cues
-                fromDevice = stored.source == "device"
-                missing = false
-                return
-            }
-        }
-        missing = true
     }
 }
 

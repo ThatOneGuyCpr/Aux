@@ -88,9 +88,10 @@ final class ListeningStats {
         mutateToday { $0.savedSilence += seconds }
     }
 
+    /// Negative when a skip turned out not to be an ad.
     func addAdSkip(_ seconds: Double) {
-        guard seconds > 0 else { return }
-        mutateToday { $0.savedAds += seconds }
+        guard seconds != 0 else { return }
+        mutateToday { $0.savedAds = max($0.savedAds + seconds, 0) }
     }
 
     func recordFinish(feedURL: String) {

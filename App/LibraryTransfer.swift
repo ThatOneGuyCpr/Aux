@@ -118,6 +118,8 @@ struct LibraryBackup: Codable {
         var volumeBoost: Bool?
         // Added in 0.9.
         var adMode: Int?
+        // Added in 0.13.
+        var autoQueue: Int?
     }
 
     struct PlaylistBackup: Codable {
@@ -136,6 +138,8 @@ struct LibraryBackup: Codable {
         var createdAt: Date
         var episodeTitle: String
         var showTitle: String
+        // Added in 0.13.
+        var quote: String?
     }
 
     struct EpisodeState: Codable {
@@ -218,7 +222,8 @@ final class LibraryTransfer {
                                       rating: $0.rating, autoDownload: $0.autoDownload, archiveOverride: $0.archiveOverride,
                                       archivePlayedDays: $0.archivePlayedDays, archiveUnplayedDays: $0.archiveUnplayedDays,
                                       keepLatest: $0.keepLatest, effectsOverride: $0.effectsOverride,
-                                      trimLevel: $0.trimLevel, volumeBoost: $0.volumeBoost, adMode: $0.adMode) }
+                                      trimLevel: $0.trimLevel, volumeBoost: $0.volumeBoost, adMode: $0.adMode,
+                                      autoQueue: $0.autoQueue) }
         let states = touched.filter { !$0.isBook }.map {
             LibraryBackup.EpisodeState(feedURL: $0.feedURL, guid: $0.guid, position: $0.position, isPlayed: $0.isPlayed,
                                        isNew: $0.isNew, lastPlayedAt: $0.lastPlayedAt, queueOrder: $0.queueOrder,
@@ -234,7 +239,7 @@ final class LibraryTransfer {
         let marks = (try? context.fetch(FetchDescriptor<Bookmark>())) ?? []
         backup.bookmarks = marks.filter { !$0.episodeKey.hasPrefix("aux-book://") }.map {
             LibraryBackup.BookmarkBackup(episodeKey: $0.episodeKey, time: $0.time, note: $0.note, createdAt: $0.createdAt,
-                                         episodeTitle: $0.episodeTitle, showTitle: $0.showTitle)
+                                         episodeTitle: $0.episodeTitle, showTitle: $0.showTitle, quote: $0.quote)
         }
         backup.settings = SettingsBackup.export()
         backup.stats = ListeningStats.shared.data
@@ -452,6 +457,7 @@ final class LibraryTransfer {
             if let trim = show.trimLevel { podcast.trimLevel = trim }
             if let boost = show.volumeBoost { podcast.volumeBoost = boost }
             if let ads = show.adMode { podcast.adMode = ads }
+            if let queue = show.autoQueue { podcast.autoQueue = queue }
         }
         // Playlists and bookmarks: add what isn't already here, matched by name and by spot.
         let existingLists = (try? context.fetch(FetchDescriptor<Playlist>())) ?? []
@@ -472,6 +478,7 @@ final class LibraryTransfer {
             mark.createdAt = saved.createdAt
             mark.episodeTitle = saved.episodeTitle
             mark.showTitle = saved.showTitle
+            mark.quote = saved.quote ?? ""
             context.insert(mark)
         }
         let books = BookMemory.restore(backup.books ?? [], context: context)

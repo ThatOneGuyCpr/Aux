@@ -22,18 +22,8 @@ struct BookSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Speed", selection: $speed) {
-                    Text("Same as Podcasts").tag(Float(0))
-                    ForEach(PlayerEngine.speeds, id: \.self) { Text(formatSpeed($0)).tag($0) }
-                }
-                .onChange(of: speed) { _, value in
-                    if value > 0 {
-                        UserDefaults.standard.set(value, forKey: BookSettings.rateKey)
-                    } else {
-                        UserDefaults.standard.removeObject(forKey: BookSettings.rateKey)
-                    }
-                    if engine.isPlayingBook, !engine.usesShowSpeed { engine.setRate(engine.bookRate) }
-                }
+                Toggle("Own Speed for Books", isOn: Binding(get: { speed > 0 }, set: { change($0 ? engine.globalRate : 0) }))
+                if speed > 0 { SpeedStepper(speed: Binding(get: { speed }, set: { change($0) })) }
             } header: {
                 Text("Speed")
             } footer: {
@@ -54,6 +44,18 @@ struct BookSettingsView: View {
         }
         .navigationTitle("Audiobooks")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// 0 means books follow the podcast speed.
+    private func change(_ value: Float) {
+        speed = value
+        if value > 0 {
+            UserDefaults.standard.set(value, forKey: BookSettings.rateKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: BookSettings.rateKey)
+        }
+        // setRate saves a book speed, so only send it along when books have one.
+        if engine.isPlayingBook, !engine.usesShowSpeed, value > 0 { engine.setRate(value) }
     }
 }
 
@@ -482,7 +484,9 @@ enum BookNotes {
             var heading = formatClock(mark.time)
             if let chapter { heading = "\(chapter.title) · \(heading)" }
             lines.append(heading)
-            lines.append(mark.note.isEmpty ? "(bookmark)" : mark.note)
+            if !mark.quote.isEmpty { lines.append("\u{201C}\(mark.quote)\u{201D}") }
+            if !mark.note.isEmpty { lines.append(mark.note) }
+            if mark.quote.isEmpty && mark.note.isEmpty { lines.append("(bookmark)") }
             lines.append("")
         }
         lines.append("Exported from Aux, \(Date().formatted(date: .abbreviated, time: .omitted))")

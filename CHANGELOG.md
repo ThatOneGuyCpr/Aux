@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.13.0
+
+Speeds, quotes and better downloads.
+
+- Finer speeds (#71): 0.5× to 3× in steps of 0.1, from a new speed sheet in the player with a slider, presets and a switch to keep a speed for just this show or book
+- Select episodes (#72): tick as many as you like on a show page, in New or in a playlist, then mark them played, queue, download, archive, star or add them to a playlist in one go. Long-press an episode and choose Select, or use the checklist button. Select Everything Above and Below are under More
+- Smart bookmarks (#73): a bookmark now saves the words being said, from the transcript. Add the line before or after, or edit it. Bookmarks in episodes without a transcript get their words when one is made
+- Quote tool (#74): in a transcript, tap Quote, then the first and last line you want. Copy it with the speaker, show, episode, time and date, share it, bookmark it, or play it back to check it. You can also search inside a transcript, and episode pages open transcripts without playing the episode
+- Transcripts follow along sentence by sentence
+- Chapter artwork (#75): shows a chapter's own picture in the player and on the lock screen. Turn it off in Settings > Playback
+- Not an Ad (#76): tap it on the note after an automatic skip to go back, or while an ad is marked. Aux leaves that stretch alone from then on
+- Up Next (#77): shows can add new episodes to Up Next by themselves, at the top or bottom (Show Settings). Up Next shows how long it all runs at your speed
+- Downloads (#78): three at a time, picking up where they stopped when the connection drops, with a few more tries before giving up. Unfinished ones start again when you reopen Aux. Downloaded shows what's in progress, and failed downloads can be tried again
+- Visual polish (#79)
+
 ## 0.11.0
 
 Diagnostics, speed, undo, more shows, smarter ad matching.

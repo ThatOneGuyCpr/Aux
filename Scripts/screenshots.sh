@@ -31,6 +31,10 @@ shot transcript player transcript
 shot queue player queue
 shot chapters player chapters
 shot effects player effects
+shot speed player speed
+shot bookmark player bookmark
+shot quote player quote
+shot select select ""
 shot settings shows settings
 shot undo undo ""
 for theme in light rose sand indigo forest ocean dark; do shot "theme-$theme" shows "" -aux.themeID $theme; done

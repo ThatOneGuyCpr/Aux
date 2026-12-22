@@ -45,30 +45,6 @@ struct StoredTranscript: Codable, Sendable {
     var audioBytes: Int64?
 
     var isTimed: Bool { segments.contains { $0.start >= 0 } }
-
-    /// Readable paragraphs for the transcript sheet.
-    var cues: [TranscriptCue] {
-        var result: [TranscriptCue] = []
-        var start: Double?
-        var speaker: String?
-        var buffer = ""
-        func flush() {
-            guard !buffer.isEmpty else { return }
-            result.append(TranscriptCue(id: result.count, start: start, speaker: speaker, text: buffer))
-            buffer = ""
-        }
-        for segment in segments {
-            if (segment.speaker != nil && segment.speaker != speaker) || buffer.count > 320 { flush() }
-            if buffer.isEmpty {
-                start = segment.start >= 0 ? segment.start : nil
-                if let s = segment.speaker { speaker = s }
-            }
-            buffer += buffer.isEmpty ? segment.text : " " + segment.text
-            if buffer.count > 160, segment.text.hasSuffix(".") || segment.text.hasSuffix("?") || segment.text.hasSuffix("!") { flush() }
-        }
-        flush()
-        return result
-    }
 }
 
 enum TranscriptStore {
@@ -716,6 +692,7 @@ final class Transcriber {
         savedCount += 1
         TranscriptSearch.shared.invalidate()
         engine?.transcriptSaved(stored)
+        if let context = container?.mainContext { BookmarkQuotes.fill(from: stored, duration: duration, context: context) }
         if let episode = self.episode(key), AdMode.effective(for: episode.podcast) != .keep {
             AdMatcher.shared.schedule([episode])
         }
@@ -745,6 +722,7 @@ final class Transcriber {
             savedCount += 1
             TranscriptSearch.shared.invalidate()
             engine?.transcriptSaved(stored)
+            if let context = container?.mainContext { BookmarkQuotes.fill(from: stored, duration: duration, context: context) }
         }
     }
 

@@ -63,13 +63,22 @@ final class PlayerEngine {
     /// A short note after an ad is skipped automatically.
     private(set) var adNotice: String?
     private(set) var sleepTimer: SleepTimer = .off
+    /// The current chapter's own picture, when it has one and Chapter Artwork is on.
+    private(set) var chapterArtwork: String?
+    /// The ad that was just skipped automatically, while its note is up.
+    private(set) var lastSkippedAd: AdRange?
     /// True while a dropped stream is being picked back up.
     private(set) var reconnecting = false
 
     /// The app's one engine, for library upkeep that needs to know what's playing.
     static weak var shared: PlayerEngine?
 
-    static let speeds: [Float] = [0.8, 1.0, 1.2, 1.5, 1.8, 2.0]
+    /// 0.5× to 3× in tenths.
+    static let speeds: [Float] = (5...30).map { Float($0) / 10 }
+    static let speedPresets: [Float] = [0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5]
+
+    /// The nearest speed Aux offers.
+    static func cleanSpeed(_ value: Float) -> Float { min(max((value * 10).rounded() / 10, 0.5), 3) }
 
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let player = AVPlayer()
@@ -180,6 +189,7 @@ final class PlayerEngine {
     /// The transcript and repeated-audio finds for the episode playing, kept so either can be updated alone.
     @ObservationIgnored private var currentTranscript: StoredTranscript?
     @ObservationIgnored private var repeatRanges: [AdRange] = []
+    @ObservationIgnored private var transcriptTrusted = false
 
     private func applyTranscript(_ stored: StoredTranscript?) {
         currentTranscript = stored
@@ -192,6 +202,8 @@ final class PlayerEngine {
             let end = index + 1 < real.count ? real[index + 1].start : duration
             if end > chapter.start { ranges.append(AdRange(start: chapter.start, end: end, reason: "Ad chapter")) }
         }
+        let refused = PlaybackMath.ranges(from: current?.notAds ?? "")
+        ranges.removeAll { ad in refused.contains { PlaybackMath.overlap($0, ad.start...max(ad.end, ad.start)) > 0.5 } }
         var merged: [AdRange] = []
         for range in ranges.sorted(by: { $0.start < $1.start }) {
             if let last = merged.last, range.start <= last.end {
@@ -225,6 +237,7 @@ final class PlayerEngine {
             // A show's own transcript is usually made before ads are dropped in, so every time after the first
             // ad is off. Without a file to compare, check that the transcript ends about where the audio does.
             let trusted = known ? sameCopy(s.audioBytes) : TranscriptAnalysis.linesUp(s.segments, duration: max(duration, episode.duration))
+            transcriptTrusted = trusted
             if !trusted {
                 AuxLog.info("Transcript for \(episode.title) doesn't line up with this copy of the audio; not using its ad times")
                 stored?.ads = []
@@ -252,6 +265,7 @@ final class PlayerEngine {
     /// Called when a transcript finishes, so the episode playing now picks up its chapters and ads.
     func transcriptSaved(_ stored: StoredTranscript) {
         guard current?.key == stored.key else { return }
+        transcriptTrusted = stored.source == "device" || TranscriptAnalysis.linesUp(stored.segments, duration: duration)
         applyTranscript(stored)
     }
 
@@ -260,6 +274,50 @@ final class PlayerEngine {
     }
 
     var remaining: Double { max(duration - currentTime, 0) }
+
+    /// What to show for the episode playing: the chapter's picture, or the episode's.
+    var nowArtwork: String? { chapterArtwork ?? current?.artwork }
+
+    static let chapterArtKey = "aux.chapterArtwork"
+
+    private func updateChapterArtwork() {
+        let on = UserDefaults.standard.object(forKey: Self.chapterArtKey) as? Bool ?? true
+        let image = on ? currentChapter?.image : nil
+        guard image != chapterArtwork else { return }
+        chapterArtwork = image
+        // The lock screen follows along.
+        let token = loadToken
+        guard let url = nowArtwork else { return }
+        Task {
+            guard let picture = await ImageCache.shared.image(url), loadToken == token, nowArtwork == url else { return }
+            artwork = Self.makeArtwork(picture)
+            updateNowPlaying()
+        }
+    }
+
+    // MARK: Words
+
+    /// The episode's transcript as sentences, when its times match the audio. Books and unmatched transcripts have none.
+    var spokenLines: [SpokenLine] {
+        guard transcriptTrusted, let currentTranscript else { return [] }
+        return SpokenLines.make(from: currentTranscript.segments)
+    }
+
+    // MARK: Not an ad
+
+    /// Remembers that a stretch isn't an ad, and goes back to it if it was just skipped.
+    func markNotAd(_ ad: AdRange, goBack: Bool) {
+        guard let current else { return }
+        let entry = "\(Int(ad.start))-\(Int(ad.end.rounded(.up)))"
+        current.notAds = current.notAds.isEmpty ? entry : current.notAds + "," + entry
+        lastSkippedAd = nil
+        adNotice = nil
+        applyTranscript(currentTranscript)
+        if goBack {
+            ListeningStats.shared.addAdSkip(-ad.length)
+            seek(to: ad.start)
+        }
+    }
 
     func isCurrent(_ episode: Episode) -> Bool {
         current?.key == episode.key
@@ -486,6 +544,7 @@ final class PlayerEngine {
         current?.position = target
         outroHandled = false
         updateSleepChapter()
+        updateChapterArtwork()
         movePlayer(to: target)
     }
 
@@ -506,7 +565,8 @@ final class PlayerEngine {
     }
 
     /// Changes the speed. A show with its own speed keeps the change; otherwise it's app-wide.
-    func setRate(_ newRate: Float) {
+    func setRate(_ requested: Float) {
+        let newRate = Self.cleanSpeed(requested)
         rate = newRate
         if let podcast = current?.podcast, podcast.customSpeed != nil {
             podcast.customSpeed = newRate
@@ -521,7 +581,8 @@ final class PlayerEngine {
     }
 
     /// Sets the app-wide speed without touching a show's own speed.
-    func setGlobalRate(_ newRate: Float) {
+    func setGlobalRate(_ requested: Float) {
+        let newRate = Self.cleanSpeed(requested)
         UserDefaults.standard.set(newRate, forKey: Self.rateKey)
         if !usesShowSpeed && !isPlayingBook { setRate(newRate) }
     }
@@ -754,6 +815,9 @@ final class PlayerEngine {
         adRanges = []
         repeatRanges = []
         currentTranscript = nil
+        transcriptTrusted = false
+        chapterArtwork = nil
+        lastSkippedAd = nil
         adNotice = nil
         skippedAds = []
         lastStatTick = nil
@@ -816,7 +880,7 @@ final class PlayerEngine {
         }
 
         Task {
-            if let artworkURL, let image = await ImageCache.shared.image(artworkURL), loadToken == token {
+            if let artworkURL, let image = await ImageCache.shared.image(artworkURL), loadToken == token, chapterArtwork == nil {
                 artwork = Self.makeArtwork(image)
                 updateNowPlaying()
             }
@@ -1019,9 +1083,10 @@ final class PlayerEngine {
     // MARK: Bookmarks
 
     @discardableResult
-    func addBookmark(note: String, at time: Double? = nil) -> Bookmark? {
+    func addBookmark(note: String, quote: String = "", at time: Double? = nil) -> Bookmark? {
         guard let current else { return nil }
         let mark = Bookmark(episodeKey: current.key, time: time ?? currentTime)
+        mark.quote = quote
         mark.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         mark.episodeTitle = current.title
         mark.showTitle = current.showTitle
@@ -1180,6 +1245,7 @@ final class PlayerEngine {
         }
         currentTime = time.seconds
         ticks += 1
+        updateChapterArtwork()
         recordListening(at: time.seconds)
         // Ads: skip on their own when the show is set to, once per ad (seek back to hear one).
         if isPlaying, adMode == .auto, let ad = currentAd, !skippedAds.contains(ad.id) {
@@ -1188,6 +1254,7 @@ final class PlayerEngine {
             ListeningStats.shared.addAdSkip(length)
             seek(to: ad.end)
             let seconds = Int(length.rounded())
+            lastSkippedAd = ad
             showAdNotice(seconds < 90 ? "Skipped a \(seconds)-second ad" : "Skipped a \(seconds / 60)-minute ad")
         }
         if ticks % 20 == 0, isPlaying {
@@ -1248,8 +1315,12 @@ final class PlayerEngine {
         adNotice = text
         let shown = text
         Task {
-            try? await Task.sleep(for: .seconds(4))
-            if adNotice == shown { adNotice = nil }
+            // Long enough to notice, reach over and say it wasn't an ad.
+            try? await Task.sleep(for: .seconds(10))
+            if adNotice == shown {
+                adNotice = nil
+                lastSkippedAd = nil
+            }
         }
     }
 
@@ -1335,5 +1406,21 @@ enum PlaybackMath {
         guard !starts.isEmpty else { return nil }
         if let next = starts.sorted().first(where: { $0 > time + 0.5 }) { return next }
         return duration > 0 ? duration : nil
+    }
+
+    /// Reads "12-90,400-460".
+    static func ranges(from text: String) -> [ClosedRange<Double>] {
+        text.split(separator: ",").compactMap { part in
+            let ends = part.split(separator: "-").compactMap { Double($0) }
+            guard ends.count == 2, ends[0] <= ends[1] else { return nil }
+            return ends[0]...ends[1]
+        }
+    }
+
+    /// How much of the shorter stretch the two share, 0 to 1.
+    static func overlap(_ a: ClosedRange<Double>, _ b: ClosedRange<Double>) -> Double {
+        let shared = min(a.upperBound, b.upperBound) - max(a.lowerBound, b.lowerBound)
+        let shorter = max(min(a.upperBound - a.lowerBound, b.upperBound - b.lowerBound), 1)
+        return max(shared, 0) / shorter
     }
 }

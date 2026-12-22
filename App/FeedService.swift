@@ -368,6 +368,7 @@ enum FeedService {
         // Feeds without dates: a couple of unseen episodes are new, a whole page of them is a changed feed.
         let undatedAreNew = diff.inserts.count <= 5
 
+        var arrivals: [Episode] = []
         for start in stride(from: 0, to: diff.inserts.count, by: 100) {
             let batch = diff.inserts[start..<min(start + 100, diff.inserts.count)]
             let keys = batch.map { feedURL + "#" + $0.guid }
@@ -388,6 +389,7 @@ enum FeedService {
                         episode.isNew = true
                         episode.pubDate = .now
                     }
+                    if episode.isNew { arrivals.append(episode) }
                 }
             }
             if diff.inserts.count > 100 { await Task.yield() }
@@ -403,9 +405,25 @@ enum FeedService {
             if diff.updates.count > 100 { await Task.yield() }
         }
 
+        if podcast.autoQueue > 0 { queue(arrivals, toTop: podcast.autoQueue == 2, context: context) }
         if podcast.episodeCount != diff.count { podcast.episodeCount = diff.count }
         if let latest = diff.latest, podcast.latestEpisodeDate != latest { podcast.latestEpisodeDate = latest }
         if podcast.cadence != diff.cadence { podcast.cadence = diff.cadence }
+    }
+
+    /// Lines new episodes up in Up Next, oldest first, stopping at 100 so a neglected queue doesn't grow forever.
+    private static func queue(_ arrivals: [Episode], toTop: Bool, context: ModelContext) {
+        guard !arrivals.isEmpty else { return }
+        let orders = ((try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate { $0.queueOrder != nil }))) ?? []).compactMap(\.queueOrder)
+        let room = max(100 - orders.count, 0)
+        let ordered = arrivals.sorted { $0.pubDate < $1.pubDate }.suffix(room)
+        if toTop {
+            let first = (orders.min() ?? 1) - ordered.count
+            for (offset, episode) in ordered.enumerated() { episode.queueOrder = first + offset }
+        } else {
+            let last = orders.max() ?? 0
+            for (offset, episode) in ordered.enumerated() { episode.queueOrder = last + 1 + offset }
+        }
     }
 
     private static func fill(_ episode: Episode, from item: ParsedItem) {

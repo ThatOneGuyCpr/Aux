@@ -70,21 +70,28 @@ struct DownloadButton: View {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.auxRed)
                 }
                 .accessibilityLabel("Downloaded")
-            } else if let progress = downloads.progress[episode.key] {
-                Button {
-                    downloads.cancel(episode)
-                } label: {
-                    ZStack {
-                        Circle().stroke(.secondary.opacity(0.4), lineWidth: 2)
-                        Circle().trim(from: 0, to: progress)
-                            .stroke(Color.auxRed, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                        RoundedRectangle(cornerRadius: 1).fill(Color.auxRed).frame(width: 6, height: 6)
+            } else if let item = downloads.item(episode) {
+                if item.isFailed {
+                    Button { downloads.retry(item) } label: {
+                        Image(systemName: "exclamationmark.arrow.circlepath").foregroundStyle(.orange)
                     }
-                    .frame(width: 19, height: 19)
-                    .animation(.linear(duration: 0.2), value: progress)
+                    .accessibilityLabel("Download failed, tap to try again")
+                } else {
+                    Button {
+                        downloads.cancel(episode)
+                    } label: {
+                        ZStack {
+                            Circle().stroke(.secondary.opacity(0.4), lineWidth: 2)
+                            Circle().trim(from: 0, to: max(item.fraction, 0.02))
+                                .stroke(Color.auxRed, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                            RoundedRectangle(cornerRadius: 1).fill(Color.auxRed).frame(width: 6, height: 6)
+                        }
+                        .frame(width: 19, height: 19)
+                        .animation(.linear(duration: 0.2), value: item.fraction)
+                    }
+                    .accessibilityLabel("Downloading, \(item.status). Tap to cancel")
                 }
-                .accessibilityLabel("Downloading, tap to cancel")
             } else {
                 Button {
                     downloads.download(episode)
@@ -190,9 +197,17 @@ struct EpisodeRow: View {
     var showsPodcast = false
 
     private var density: ListDensity { Appearance.shared.density }
+    @Environment(\.episodeSelection) private var selection
+    private var selecting: Bool { selection?.active == true }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
+            if selecting {
+                Image(systemName: selection?.contains(episode) == true ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(selection?.contains(episode) == true ? Color.auxRed : Color.secondary)
+                    .padding(.top, showsPodcast ? 14 : 8)
+            }
             if showsPodcast {
                 let side: CGFloat = density == .compact ? 44 : density == .roomy ? 68 : 56
                 ArtworkView(url: episode.artwork, cornerRadius: 8)
@@ -220,7 +235,23 @@ struct EpisodeRow: View {
         }
         .padding(.vertical, density == .compact ? 8 : density == .roomy ? 16 : 12)
         .contentShape(Rectangle())
-        .contextMenu { EpisodeActions(episode: episode, showGoToShow: showsPodcast) }
+        // While selecting, the whole row is one switch.
+        .overlay {
+            if selecting {
+                Button { selection?.toggle(episode) } label: { Color.clear.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(episode.title)
+                    .accessibilityAddTraits(selection?.contains(episode) == true ? .isSelected : [])
+            }
+        }
+        .contextMenu {
+            if !selecting {
+                if let selection {
+                    Button("Select", systemImage: "checkmark.circle") { selection.begin(with: episode) }
+                }
+                EpisodeActions(episode: episode, showGoToShow: showsPodcast)
+            }
+        }
     }
 
     private var details: some View {
@@ -277,16 +308,18 @@ struct SectionHeader: View {
 private struct EpisodeSwipeActions: ViewModifier {
     @Environment(PlayerEngine.self) private var engine
     @Environment(DownloadManager.self) private var downloads
+    @Environment(\.episodeSelection) private var selection
     let episode: Episode
 
     func body(content: Content) -> some View {
         let appearance = Appearance.shared
+        let selecting = selection?.active == true
         content
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                button(for: appearance.swipeLeading)
+                if !selecting { button(for: appearance.swipeLeading) }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                button(for: appearance.swipeTrailing)
+                if !selecting { button(for: appearance.swipeTrailing) }
             }
     }
 

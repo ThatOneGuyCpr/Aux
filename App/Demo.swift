@@ -246,6 +246,9 @@ enum DemoLibrary {
             if screen == "playerAd" { engine.seek(to: 600 * 6.2 / 14) }
             engine.resume()
             router.nowPlayingPresented = true
+        case "select":
+            router.tab = .shows
+            if let podcast = show(1) { router.showsPath = [.podcast(podcast)] }
         case "undo":
             router.tab = .new
             if let episode = show(3)?.episodes.first { Undoable.markPlayed(episode, engine: engine) }

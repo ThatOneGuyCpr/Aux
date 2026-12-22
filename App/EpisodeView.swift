@@ -6,6 +6,7 @@ struct EpisodeView: View {
     let episode: Episode
 
     @State private var tint: Color
+    @State private var showingTranscript = false
 
     init(episode: Episode) {
         self.episode = episode
@@ -63,9 +64,16 @@ struct EpisodeView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(episode.isStarred ? "Unstar" : "Star")
                     .sensoryFeedback(.selection, trigger: episode.isStarred)
+                    if episode.transcriptURL != nil || episode.hasLocalTranscript {
+                        Button { showingTranscript = true } label: {
+                            Image(systemName: "quote.bubble").font(.title3).foregroundStyle(.secondary).frame(width: 30, height: 30)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Transcript")
+                    }
                     if !engine.isCurrent(episode) {
                         Button {
-                            episode.inQueue ? engine.removeFromQueue(episode) : engine.addToQueue(episode)
+                            episode.inQueue ? Undoable.removeFromQueue(episode, engine: engine) : engine.addToQueue(episode)
                         } label: {
                             Image(systemName: episode.inQueue ? "text.badge.checkmark" : "text.badge.plus")
                                 .font(.title3)
@@ -97,6 +105,7 @@ struct EpisodeView: View {
             .padding(.top, 8)
             .padding(.bottom, 40)
         }
+        .sheet(isPresented: $showingTranscript) { TranscriptView(episode: episode).environment(\.colorScheme, .dark) }
         .background { HeaderBackground(tint: tint, height: 360) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

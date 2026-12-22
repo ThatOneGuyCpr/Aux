@@ -105,6 +105,7 @@ private struct EpisodeFeed<Chips: View>: View {
     let filter: NewFilter
     let chips: Chips
     @Query private var episodes: [Episode]
+    @State private var selection = EpisodeSelection()
 
     init(filter: NewFilter, chips: Chips) {
         self.filter = filter
@@ -160,6 +161,7 @@ private struct EpisodeFeed<Chips: View>: View {
         let visible = self.visible
         List {
             chips
+            if filter == .downloaded { DownloadQueueSection() }
             if visible.isEmpty {
                 empty
                     .listRowSeparator(.hidden)
@@ -184,6 +186,14 @@ private struct EpisodeFeed<Chips: View>: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Color.auxBackground)
+        .episodeSelection(selection, all: visible)
+        .toolbar {
+            if !visible.isEmpty, !selection.active {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Select Episodes", systemImage: "checklist") { selection.begin() }
+                }
+            }
+        }
     }
 
     @ViewBuilder private var empty: some View {
@@ -222,6 +232,12 @@ private struct UpNextList<Chips: View>: View {
             if ordered.isEmpty {
                 ContentUnavailableView("Up Next Is Empty", systemImage: "list.bullet",
                                        description: Text("Long-press any episode and choose Add to Up Next. It plays after the current episode."))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            if let total = QueueTime.line(ordered, engine: engine) {
+                Text(total).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 18))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             }

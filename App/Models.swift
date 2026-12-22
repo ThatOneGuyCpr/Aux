@@ -64,6 +64,8 @@ final class Podcast {
     var goalDate: Date?
     /// Fingerprint of the feed as last read.
     var feedHash: String = ""
+    /// Where new episodes go in Up Next on their own: 0 nowhere, 1 the bottom, 2 the top.
+    var autoQueue: Int = 0
 
     @Relationship(deleteRule: .cascade, inverse: \Episode.podcast)
     var episodes: [Episode] = []
@@ -144,6 +146,8 @@ final class Episode {
     var skipAutoDownload: Bool = false
     /// You brought this back from the archive, so the archive rules leave it alone.
     var keepOutOfArchive: Bool = false
+    /// Stretches you said aren't ads, as "start-end" in seconds, comma separated.
+    var notAds: String = ""
 
     var podcast: Podcast?
 
@@ -225,6 +229,10 @@ final class Bookmark {
     var episodeKey: String = ""
     var time: Double = 0
     var note: String = ""
+    /// The words being said, from the transcript.
+    var quote: String = ""
+    /// Fill the quote in when a transcript turns up. Off once you've cleared it yourself.
+    var wantsQuote: Bool = true
     var createdAt: Date = Date()
     var episodeTitle: String = ""
     var showTitle: String = ""
