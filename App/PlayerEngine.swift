@@ -800,10 +800,10 @@ final class PlayerEngine {
                     if abs(episode.duration - book.duration) > 2 { episode.duration = book.duration }
                 }
                 chapters = book.chapters
-                start(AVPlayerItem(asset: book.asset), episode: episode, autoplay: autoplay, token: token, findChapters: false)
+                self.start(AVPlayerItem(asset: book.asset), episode: episode, autoplay: autoplay, token: token, findChapters: false)
             }
         } else if let url = episode.streamURL {
-            start(AVPlayerItem(url: url), episode: episode, autoplay: autoplay, token: token, findChapters: true)
+            self.start(AVPlayerItem(url: url), episode: episode, autoplay: autoplay, token: token, findChapters: true)
         } else {
             // Nothing to play. Without this, the last episode's audio would carry on under this one's name.
             player.pause()

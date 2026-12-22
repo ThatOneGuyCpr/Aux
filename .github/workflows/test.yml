@@ -3,10 +3,10 @@ name: Test
 # Runs on the dev branch: tests in the simulator, then a picture of every screen.
 on:
   push:
-    branches: [dev]
+    branches: [dev, next]
 
 concurrency:
-  group: test
+  group: test-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
