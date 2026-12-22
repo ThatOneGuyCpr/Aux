@@ -61,6 +61,7 @@ final class QuoteTests: XCTestCase {
         XCTAssertEqual(PlaybackMath.overlap(refused[0], 200...260), 0)
     }
 
+    @MainActor
     func testSpeedsStayOnTenths() {
         XCTAssertEqual(PlayerEngine.cleanSpeed(1.2999), 1.3)
         XCTAssertEqual(PlayerEngine.cleanSpeed(9), 3)
