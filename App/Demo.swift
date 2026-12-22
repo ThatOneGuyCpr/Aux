@@ -71,15 +71,16 @@ enum DemoLibrary {
     /// A quiet tone with short gaps, as a WAV.
     static func makeAudio(named name: String, seconds: Double) -> URL {
         let url = DownloadPaths.directory.appendingPathComponent(name)
-        let rate = 8000.0
-        let count = Int(seconds * rate)
-        var samples = Data(capacity: count * 2)
-        for i in 0..<count {
-            let t = Double(i) / rate
-            let loud = t.truncatingRemainder(dividingBy: 4) < 3.4
-            var value = Int16(loud ? sin(t * 2 * .pi * 220) * 2500 : 0).littleEndian
-            withUnsafeBytes(of: &value) { samples.append(contentsOf: $0) }
-        }
+        if FileManager.default.fileExists(atPath: url.path) { return url }
+        let count = Int(seconds * 8000)
+        // Four seconds repeat exactly, so work those out once.
+        let block = (0..<32_000).map { i -> Int16 in
+            let t = Double(i) / 8000
+            return Int16(t < 3.4 ? sin(t * 2 * .pi * 220) * 2500 : 0).littleEndian
+        }.withUnsafeBytes { Data($0) }
+        var samples = Data(capacity: count * 2 + block.count)
+        while samples.count < count * 2 { samples.append(block) }
+        samples = samples.prefix(count * 2)
         var header = Data("RIFF".utf8)
         func add32(_ v: Int) { var x = UInt32(v).littleEndian; withUnsafeBytes(of: &x) { header.append(contentsOf: $0) } }
         func add16(_ v: Int) { var x = UInt16(v).littleEndian; withUnsafeBytes(of: &x) { header.append(contentsOf: $0) } }

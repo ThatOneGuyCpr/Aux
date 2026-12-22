@@ -9,14 +9,37 @@ shot() { # name screen sheet [launch arguments]
   local name=$1 screen=$2 sheet=$3; shift 3
   xcrun simctl terminate booted $APP >/dev/null 2>&1
   SIMCTL_CHILD_AUX_SCREEN=$screen SIMCTL_CHILD_AUX_SHEET=$sheet xcrun simctl launch booted $APP "$@" >/dev/null || echo "launch failed: $name"
+  picture "$name"
+}
+
+# A blank screen makes a tiny file, so keep looking until there's something on it.
+picture() {
   sleep "${WAIT:-4}"
-  xcrun simctl io booted screenshot --type=png "$OUT/$name.png" >/dev/null 2>&1 || echo "no picture: $name"
+  local extra=0
+  while :; do
+    xcrun simctl io booted screenshot --type=png "$OUT/$1.png" >/dev/null 2>&1
+    if [ "$(stat -f%z "$OUT/$1.png" 2>/dev/null || echo 0)" -gt 130000 ]; then break; fi
+    if [ $extra -ge 24 ]; then echo "launch failed: $1 still blank after $((${WAIT:-4} + extra))s"; break; fi
+    sleep 3; extra=$((extra + 3))
+  done
+  [ $extra -eq 0 ] || echo "launch failed or slow: $1 needed ${extra}s more"
+}
+
+# The way a phone does it: no demo, a library saved to disk, opened twice.
+plain() {
+  xcrun simctl terminate booted $APP >/dev/null 2>&1
+  xcrun simctl launch booted $APP >/dev/null || echo "launch failed: $1"
+  picture "$1"
 }
 
 xcrun simctl status_bar booted override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
 xcrun simctl ui booted appearance dark
 
-WAIT=8 shot shows shows ""
+WAIT=6 plain first-launch
+plain second-launch
+plain third-launch
+
+shot shows shows ""
 shot new new ""
 WAIT=9 shot browse browse ""
 shot search search ""
