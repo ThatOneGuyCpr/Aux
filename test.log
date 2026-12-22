@@ -1,0 +1,212 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Aux.xcodeproj -scheme Aux -destination id=DB08AE1A-D7E2-463C-83A7-78FF7C255904 -derivedDataPath dd CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+2026-12-22 19:28:53.592601+0000 Aux[18286:60455] [Core] {"msg":"file does not exist... clearing", "file":/Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.4.simruntime/Contents/Resources/RuntimeRoot/private/var/Managed Preferences/kCFPreferencesCurrentUser/com.apple.CoreMotion.plist, "error":Error Domain=NSCocoaErrorDomain Code=260 "The file “com.apple.CoreMotion.plist” couldn’t be opened because there is no such file." UserInfo={NSFilePath=/Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.4.simruntime/Contents/Resources/RuntimeRoot/private/var/Managed Preferences/kCFPreferencesCurrentUser/com.apple.CoreMotion.plist, NSURL=file:///Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS%2026.4.simruntime/Contents/Resources/RuntimeRoot/private/var/Managed%20Preferences/kCFPreferencesCurrentUser/com.apple.CoreMotion.plist, NSUnderlyingError=0x600000c36d90 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}}
+2026-12-22 19:29:03.237363+0000 Aux[18286:59922] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-22 19:29:03.524414+0000 Aux[18286:60793] [plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0x6000003150c0> F8BB1C28-BAE8-11D6-9C31-00039315CD46
+2026-12-22 19:29:04.409530+0000 Aux[18286:60822] [AQ]        LoudnessManager.mm:1755  ReadPListFile: unable to open stream for LoudnessManager plist
+2026-12-22 19:29:04.409957+0000 Aux[18286:60822] [AQ]        LoudnessManager.mm:1261  GetHardwarePlatformKey: cannot get acoustic ID
+2026-12-22 19:29:04.410323+0000 Aux[18286:60822] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:04.410705+0000 Aux[18286:60822] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:04.761540+0000 Aux[18286:60822] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:04.774088+0000 Aux[18286:60822] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:06.555205+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:06.690010+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:06.694546+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:06.712820+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:07.084920+0000 Aux[18286:59922] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-22 19:29:08.028831+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:09.966680+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:11.529481+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:11.830564+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+Test Suite 'All tests' started at 2026-12-22 19:29:12.094.
+Test Suite 'AuxTests.xctest' started at 2026-12-22 19:29:12.098.
+Test Suite 'BackupTests' started at 2026-12-22 19:29:12.099.
+Test Case '-[AuxTests.BackupTests testAudiobookPicksUpAfterReinstall]' started.
+Test Case '-[AuxTests.BackupTests testAudiobookPicksUpAfterReinstall]' passed (0.298 seconds).
+Test Case '-[AuxTests.BackupTests testSettingsLeaveOutPrivateKeys]' started.
+Test Case '-[AuxTests.BackupTests testSettingsLeaveOutPrivateKeys]' passed (0.068 seconds).
+Test Case '-[AuxTests.BackupTests testStatsKeepTheFullerDay]' started.
+Test Case '-[AuxTests.BackupTests testStatsKeepTheFullerDay]' passed (0.019 seconds).
+Test Suite 'BackupTests' passed at 2026-12-22 19:29:12.497.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.386 (0.398) seconds
+Test Suite 'FeedTests' started at 2026-12-22 19:29:12.498.
+Test Case '-[AuxTests.FeedTests testArchiveRulesRespectYourChoice]' started.
+Test Case '-[AuxTests.FeedTests testArchiveRulesRespectYourChoice]' passed (0.043 seconds).
+Test Case '-[AuxTests.FeedTests testBackgroundReadersLeaveTheMainThread]' started.
+Test Case '-[AuxTests.FeedTests testBackgroundReadersLeaveTheMainThread]' passed (0.232 seconds).
+Test Case '-[AuxTests.FeedTests testBigFeedLeavesTheScreenResponsive]' started.
+2026-12-22 19:29:15.356845+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:16.360989+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+Longest main-thread pause rereading 1,500 episodes: 0.03106999397277832s
+Test Case '-[AuxTests.FeedTests testBigFeedLeavesTheScreenResponsive]' passed (4.578 seconds).
+Test Case '-[AuxTests.FeedTests testBrokenFeedKeepsWhatItRead]' started.
+Test Case '-[AuxTests.FeedTests testBrokenFeedKeepsWhatItRead]' passed (0.006 seconds).
+Test Case '-[AuxTests.FeedTests testDates]' started.
+Test Case '-[AuxTests.FeedTests testDates]' passed (0.012 seconds).
+Test Case '-[AuxTests.FeedTests testDatesHoldUpInParallel]' started.
+Test Case '-[AuxTests.FeedTests testDatesHoldUpInParallel]' passed (0.458 seconds).
+Test Case '-[AuxTests.FeedTests testLaunchCleanupKeepsWhatYouSaved]' started.
+Test Case '-[AuxTests.FeedTests testLaunchCleanupKeepsWhatYouSaved]' passed (0.066 seconds).
+Test Case '-[AuxTests.FeedTests testRefreshAddsUpdatesAndMarksNew]' started.
+Test Case '-[AuxTests.FeedTests testRefreshAddsUpdatesAndMarksNew]' passed (0.043 seconds).
+Test Suite 'FeedTests' passed at 2026-12-22 19:29:17.945.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 5.438 (5.447) seconds
+Test Suite 'PlaybackTests' started at 2026-12-22 19:29:17.945.
+Test Case '-[AuxTests.PlaybackTests testCallWhilePausedStaysPaused]' started.
+2026-12-22 19:29:18.053906+0000 Aux[18286:61967] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:18.054196+0000 Aux[18286:61967] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:18.059751+0000 Aux[18286:61967] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:18.067839+0000 Aux[18286:61967] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:18.127619+0000 Aux[18286:59877] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:18.128314+0000 Aux[18286:59877] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:18.140285+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:18.150995+0000 Aux[18286:61972] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:18.151843+0000 Aux[18286:61972] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:18.720407+0000 Aux[18286:61966] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:18.896501+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:19.237208+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testCallWhilePausedStaysPaused]' passed (1.292 seconds).
+Test Case '-[AuxTests.PlaybackTests testCallWhilePlayingResumes]' started.
+2026-12-22 19:29:19.250225+0000 Aux[18286:61974] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-22 19:29:19.252332+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:19.379472+0000 Aux[18286:61972] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:19.380016+0000 Aux[18286:61972] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:19.385297+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:19.389076+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:19.436837+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:19.967161+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:20.077992+0000 Aux[18286:61961] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:20.093313+0000 Aux[18286:61961] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:20.170582+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:20.209919+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:20.472787+0000 Aux[18286:60914] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:20.473140+0000 Aux[18286:60914] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:20.482501+0000 Aux[18286:61961] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:20.483243+0000 Aux[18286:61961] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+Test Case '-[AuxTests.PlaybackTests testCallWhilePlayingResumes]' passed (1.819 seconds).
+Test Case '-[AuxTests.PlaybackTests testChapterEndMath]' started.
+2026-12-22 19:29:21.089125+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:21.092227+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:21.102600+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testChapterEndMath]' passed (0.058 seconds).
+Test Case '-[AuxTests.PlaybackTests testEndOfChapterStopsAndRestoresVolume]' started.
+2026-12-22 19:29:21.220923+0000 Aux[18286:62221] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:21.221377+0000 Aux[18286:62221] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:21.226039+0000 Aux[18286:62221] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:21.231895+0000 Aux[18286:62221] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:21.278841+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:24.353376+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testEndOfChapterStopsAndRestoresVolume]' passed (3.245 seconds).
+2026-12-22 19:29:24.366919+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testEpisodeWithNoAudioStopsTheLastOne]' started.
+2026-12-22 19:29:24.382144+0000 Aux[18286:61970] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-22 19:29:24.382692+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:24.455511+0000 Aux[18286:61972] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:24.456236+0000 Aux[18286:61972] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:24.461684+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:24.467766+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:24.508845+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:24.864363+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:25.101814+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:25.105066+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:25.117947+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testEpisodeWithNoAudioStopsTheLastOne]' passed (1.215 seconds).
+Test Case '-[AuxTests.PlaybackTests testExpiredSleepTimerDoesNotStopTheNextSession]' started.
+2026-12-22 19:29:25.687797+0000 Aux[18286:62221] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:25.688410+0000 Aux[18286:62221] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:25.694178+0000 Aux[18286:62221] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:25.701415+0000 Aux[18286:62221] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:25.746414+0000 Aux[18286:61967] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:25.887804+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:26.328955+0000 Aux[18286:61967] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:26.970854+0000 Aux[18286:61967] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:27.942000+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+Test Case '-[AuxTests.PlaybackTests testExpiredSleepTimerDoesNotStopTheNextSession]' passed (2.889 seconds).
+Test Case '-[AuxTests.PlaybackTests testMarkPlayedUndoPutsYouBack]' started.
+2026-12-22 19:29:28.499200+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:28.501312+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:28.514164+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:28.577760+0000 Aux[18286:62709] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:28.578945+0000 Aux[18286:62709] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:28.584614+0000 Aux[18286:62709] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:28.591606+0000 Aux[18286:62709] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:28.632351+0000 Aux[18286:61967] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:29.219412+0000 Aux[18286:61967] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testMarkPlayedUndoPutsYouBack]' passed (0.760 seconds).
+2026-12-22 19:29:29.234153+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testMissingDownloadFallsBackToStreaming]' started.
+2026-12-22 19:29:29.247060+0000 Aux[18286:61970] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-22 19:29:29.247287+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testMissingDownloadFallsBackToStreaming]' passed (0.117 seconds).
+Test Case '-[AuxTests.PlaybackTests testPlayButtonFlipsAtOnce]' started.
+2026-12-22 19:29:29.464270+0000 Aux[18286:60914] [unspecified] _container_query_get_result_at_index: error = 2→(98) NOT_CODESIGNED;
+2026-12-22 19:29:29.465374+0000 Aux[18286:60914] [unspecified] container_system_group_path_for_identifier: error = ((container_error_t)98) NOT_CODESIGNED
+2026-12-22 19:29:29.611671+0000 Aux[18286:62709] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:29.613812+0000 Aux[18286:62709] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:29.628848+0000 Aux[18286:62709] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:29.653835+0000 Aux[18286:62709] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:29.739820+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:29.911802+0000 Aux[18286:60914] [Default] Connection 1: received failure notification
+2026-12-22 19:29:29.912383+0000 Aux[18286:60914] [Default] Connection 1: failed to connect 12:8, reason -1
+2026-12-22 19:29:29.912814+0000 Aux[18286:60914] [Default] Connection 1: encountered error(12:8)
+2026-12-22 19:29:29.920651+0000 Aux[18286:60914] [Default] Task <13E7B101-938F-4F61-BF13-E8A8615AEF61>.<1> HTTP load failed, 0/0 bytes (error code: -1003 [12:8])
+2026-12-22 19:29:29.931959+0000 Aux[18286:60475] [Default] Task <13E7B101-938F-4F61-BF13-E8A8615AEF61>.<1> finished with error [-1003] Error Domain=NSURLErrorDomain Code=-1003 "A server with the specified hostname could not be found." UserInfo={_kCFStreamErrorCodeKey=8, NSUnderlyingError=0x600000d4c750 {Error Domain=kCFErrorDomainCFNetwork Code=-1003 "(null)" UserInfo={_kCFStreamErrorDomainKey=12, _kCFStreamErrorCodeKey=8, _NSURLErrorNWResolutionReportKey=Resolved 0 endpoints in 41ms using unknown from cache, _NSURLErrorNWPathKey=satisfied (Path is satisfied), interface: en0}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <13E7B101-938F-4F61-BF13-E8A8615AEF61>.<1>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <13E7B101-938F-4F61-BF13-E8A8615AEF61>.<1>"
+), NSLocalizedDescription=A server with the specified hostname could not be found., NSErrorFailingURLStringKey=https://x.invalid/lost.mp3, NSErrorFailingURLKey=https://x.invalid/lost.mp3, _kCFStreamErrorDomainKey=12}
+2026-12-22 19:29:29.934051+0000 Aux[18286:60914] [] HTTPRequest signalled err=-1003 at <>:1472
+2026-12-22 19:29:30.311292+0000 Aux[18286:62709] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:30.341291+0000 Aux[18286:62709] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:30.753834+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+Test Case '-[AuxTests.PlaybackTests testPlayButtonFlipsAtOnce]' passed (1.638 seconds).
+Test Case '-[AuxTests.PlaybackTests testRemovedDownloadStaysRemoved]' started.
+2026-12-22 19:29:31.021675+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:31.024664+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:31.036463+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testRemovedDownloadStaysRemoved]' passed (0.059 seconds).
+Test Case '-[AuxTests.PlaybackTests testSeekDoesNotJumpBack]' started.
+2026-12-22 19:29:31.160903+0000 Aux[18286:62709] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:31.161343+0000 Aux[18286:62709] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 19:29:31.166087+0000 Aux[18286:62709] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:31.173172+0000 Aux[18286:62709] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:31.212059+0000 Aux[18286:61967] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:31.283443+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-22 19:29:31.758617+0000 Aux[18286:61972] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:31.831573+0000 Aux[18286:62710] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:32.574305+0000 Aux[18286:60893] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+Test Case '-[AuxTests.PlaybackTests testSeekDoesNotJumpBack]' passed (2.216 seconds).
+Test Suite 'PlaybackTests' passed at 2026-12-22 19:29:33.271.
+	 Executed 11 tests, with 0 failures (0 unexpected) in 15.309 (15.325) seconds
+Test Suite 'TranscriptTests' started at 2026-12-22 19:29:33.272.
+Test Case '-[AuxTests.TranscriptTests testBackToBackReads]' started.
+Test Case '-[AuxTests.TranscriptTests testBackToBackReads]' passed (0.027 seconds).
+Test Case '-[AuxTests.TranscriptTests testOrdinaryTalkIsNotAnAd]' started.
+2026-12-22 19:29:33.306187+0000 Aux[18286:62710] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.TranscriptTests testOrdinaryTalkIsNotAnAd]' passed (0.006 seconds).
+Test Case '-[AuxTests.TranscriptTests testSearchCrossesLines]' started.
+2026-12-22 19:29:33.309444+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 19:29:33.326357+0000 Aux[18286:61962] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.TranscriptTests testSearchCrossesLines]' passed (0.023 seconds).
+Test Case '-[AuxTests.TranscriptTests testSeriesFromTitles]' started.
+Test Case '-[AuxTests.TranscriptTests testSeriesFromTitles]' passed (0.010 seconds).
+Test Case '-[AuxTests.TranscriptTests testTranscriptMustMatchTheAudio]' started.
+Test Case '-[AuxTests.TranscriptTests testTranscriptMustMatchTheAudio]' passed (0.002 seconds).
+Test Suite 'TranscriptTests' passed at 2026-12-22 19:29:33.346.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.068 (0.074) seconds
+Test Suite 'AuxTests.xctest' passed at 2026-12-22 19:29:33.346.
+	 Executed 27 tests, with 0 failures (0 unexpected) in 21.200 (21.249) seconds
+Test Suite 'All tests' passed at 2026-12-22 19:29:33.347.
+	 Executed 27 tests, with 0 failures (0 unexpected) in 21.200 (21.254) seconds
+2026-12-22 19:29:35.172 xcodebuild[15048:50032] [MT] IDETestOperationsObserverDebug: 154.485 elapsed -- Testing started completed.
+2026-12-22 19:29:35.176 xcodebuild[15048:50032] [MT] IDETestOperationsObserverDebug: 0.001 sec, +0.001 sec -- start
+2026-12-22 19:29:35.178 xcodebuild[15048:50032] [MT] IDETestOperationsObserverDebug: 154.485 sec, +154.484 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Aux/Aux/dd/Logs/Test/Test-Aux-2026.12.22_19-26-25-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
