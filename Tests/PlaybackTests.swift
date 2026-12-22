@@ -42,10 +42,6 @@ final class PlaybackTests: XCTestCase {
         while Date() < end, !done() { try? await Task.sleep(for: .milliseconds(20)) }
     }
 
-    var engineForTests: PlayerEngine { engine }
-    var episodeForTests: Episode { episode }
-    func pause(_ seconds: Double, until done: () -> Bool = { false }) async { await wait(seconds, until: done) }
-
     private func start(at seconds: Double) async {
         engine.play(episode, at: seconds)
         await wait(8) { engine.currentTime > seconds + 0.4 }
@@ -190,19 +186,19 @@ final class PlaybackTests: XCTestCase {
 extension PlaybackTests {
     func testNotAnAdGoesBackAndSticks() async {
         let words = [TranscriptSegment(start: 0, end: 5, text: "Hi", speaker: nil), TranscriptSegment(start: 30, end: 40, text: "Bye", speaker: nil)]
-        TranscriptStore.save(StoredTranscript(key: episodeForTests.key, source: "feed", created: Date(), episodeTitle: "", showTitle: "", segments: words,
+        TranscriptStore.save(StoredTranscript(key: episode.key, source: "feed", created: Date(), episodeTitle: "", showTitle: "", segments: words,
                                               ads: [AdRange(start: 6, end: 20, reason: "Ad read")], chapters: [],
                                               analysisVersion: TranscriptAnalysis.version))
-        episodeForTests.hasLocalTranscript = true
-        episodeForTests.podcast?.adMode = AdMode.auto.rawValue
-        engineForTests.play(episodeForTests, at: 4)
-        await pause(8) { self.engineForTests.currentTime > 19 }
-        XCTAssertGreaterThan(engineForTests.currentTime, 19, "The ad is skipped")
-        guard let ad = engineForTests.lastSkippedAd else { return XCTFail("The skip should be offered back") }
-        engineForTests.markNotAd(ad, goBack: true)
-        XCTAssertEqual(engineForTests.currentTime, 6, accuracy: 0.5)
-        XCTAssertTrue(engineForTests.adRanges.isEmpty)
-        await pause(2.5)
-        XCTAssertLessThan(engineForTests.currentTime, 12, "It isn't skipped again")
+        episode.hasLocalTranscript = true
+        episode.podcast?.adMode = AdMode.auto.rawValue
+        engine.play(episode, at: 4)
+        await wait(8) { engine.currentTime > 19 }
+        XCTAssertGreaterThan(engine.currentTime, 19, "The ad is skipped")
+        guard let ad = engine.lastSkippedAd else { return XCTFail("The skip should be offered back") }
+        engine.markNotAd(ad, goBack: true)
+        XCTAssertEqual(engine.currentTime, 6, accuracy: 0.5)
+        XCTAssertTrue(engine.adRanges.isEmpty)
+        await wait(2.5)
+        XCTAssertLessThan(engine.currentTime, 12, "It isn't skipped again")
     }
 }
