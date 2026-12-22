@@ -10,7 +10,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    # GitHub is short on Macs, so ask both kinds. Whichever finishes first makes the release.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -74,24 +79,26 @@ jobs:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           TAG="v$VERSION"
+          released() { gh release list --limit 10 --json tagName --jq '.[].tagName' | while read -r t; do gh release view "$t" --json targetCommitish --jq .targetCommitish; done | grep -q "^$GITHUB_SHA$"; }
+          if released; then echo "The other Mac already released this."; exit 0; fi
           if gh release view "$TAG" >/dev/null 2>&1; then TAG="v$VERSION-build.$GITHUB_RUN_NUMBER"; fi
           NOTES=$(awk -v v="$VERSION" 'index($0, "## " v) == 1 {f=1; next} /^## / && f {exit} f' CHANGELOG.md)
           printf '%s\n\nInstall Aux.ipa in LiveContainer.\n' "$NOTES" > notes.md
           gh release create "$TAG" out/Aux.ipa \
             --title "Aux $VERSION" \
             --notes-file notes.md \
-            --latest
+            --target "$GITHUB_SHA" --latest || released
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Aux-IPA
+          name: Aux-IPA-${{ matrix.os }}
           path: out/*.ipa
 
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
+          name: build-log-${{ matrix.os }}
           path: "*.log"
           if-no-files-found: ignore

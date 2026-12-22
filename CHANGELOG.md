@@ -15,6 +15,39 @@ Speeds, quotes and better downloads.
 - Downloads (#78): three at a time, picking up where they stopped when the connection drops, with a few more tries before giving up. Unfinished ones start again when you reopen Aux. Downloaded shows what's in progress, and failed downloads can be tried again
 - Visual polish (#79)
 
+## 0.12.0
+
+A bug pass over the whole app, now with automatic tests behind it.
+
+Playback
+
+- End of Chapter in the sleep timer now stops at the end of the chapter. It used to run on, with the volume stuck near 5%
+- A call or other interruption no longer starts playback afterwards if you had paused before it
+- A stream that drops is picked up again from the same spot, with a few tries before Aux gives up. The player says Reconnecting while it does
+- The scrubber no longer jumps back for a moment after you move it
+- An episode with no playable audio says so, instead of the last one carrying on under its name
+- A download whose file has gone missing plays from the web
+- A sleep timer that ran out while you were paused no longer stops playback when you press play
+
+Ads
+
+- Mark Ads and Skip on Tap now do different things: Mark Ads only shows them, Skip on Tap adds the button
+- When a show's own transcript doesn't line up with the audio (ads added later), Aux no longer uses its times to skip
+
+Library
+
+- Undo shows over the player and Up Next, not hidden behind them
+- Removed downloads stay removed, instead of coming back at the next refresh. The same goes for episodes you take out of the archive
+- Starred, bookmarked and playlisted episodes from shows you don't follow are kept
+- Covers you set yourself keep showing if the app's folder moves, as it can after an update
+- Refreshing: one slow feed no longer holds up the rest, Aux doesn't refresh twice at launch, and big feeds are worked out in the background
+- Release dates can't get mixed up between feeds loading at the same time
+- A feed that arrives cut off no longer loses the episodes that did load
+
+Backups
+
+- Backups now include listening stats, settings, stars, skipped chapters, and audiobook places and notes. Book places wait until you import the book again
+
 ## 0.11.0
 
 Diagnostics, speed, undo, more shows, smarter ad matching.
