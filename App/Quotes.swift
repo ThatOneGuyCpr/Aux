@@ -234,6 +234,7 @@ struct BookmarkEditor: View {
                         }
                         .font(.subheadline)
                         .buttonStyle(.borderless)
+                        .tint(Color.auxRed)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     }
