@@ -19,12 +19,6 @@ picture() {
   while :; do
     xcrun simctl io booted screenshot --type=png "$OUT/$1.png" >/dev/null 2>&1
     if [ "$(stat -f%z "$OUT/$1.png" 2>/dev/null || echo 0)" -gt 130000 ]; then break; fi
-    if [ $extra -le 3 ]; then
-      # What is it doing? Written next to the pictures.
-      local pid; pid=$(pgrep -f "Aux.app/Aux" | head -1)
-      { echo "== $1 after $((${WAIT:-4} + extra))s, load $(sysctl -n vm.loadavg), pid ${pid:-none}"; ps -Ao pcpu,etime,comm -r | head -8
-        [ -n "$pid" ] && sample "$pid" 1 -mayDie 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -90; } >> "$OUT/slow.txt"
-    fi
     if [ $extra -ge 24 ]; then echo "launch failed: $1 still blank after $((${WAIT:-4} + extra))s"; break; fi
     sleep 3; extra=$((extra + 3))
   done

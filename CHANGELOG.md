@@ -13,7 +13,11 @@ Speeds, quotes and better downloads.
 - Not an Ad (#76): tap it on the note after an automatic skip to go back, or while an ad is marked. Aux leaves that stretch alone from then on
 - Up Next (#77): shows can add new episodes to Up Next by themselves, at the top or bottom (Show Settings). Up Next shows how long it all runs at your speed
 - Downloads (#78): three at a time, picking up where they stopped when the connection drops, with a few more tries before giving up. Unfinished ones start again when you reopen Aux. Downloaded shows what's in progress, and failed downloads can be tried again
-- Visual polish (#79)
+- Visual polish (#79), from pictures of every screen in every theme:
+  - The mini player is readable over dark artwork in light themes, and so is the clock over the player
+  - Following fits on its button, Jump Back In stays on one line, and audiobook covers line up
+  - The filter buttons in New run to the edge of the screen and keep the chosen one in view
+  - Buttons that share a row stop growing at very large text sizes instead of cutting off their labels
 
 ## 0.12.0
 

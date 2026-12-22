@@ -58,6 +58,7 @@ struct NewView: View {
     }
 
     private var chips: some View {
+        ScrollViewReader { proxy in
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(NewFilter.allCases) { option in
@@ -78,7 +79,11 @@ struct NewView: View {
                 .accessibilityLabel("New playlist")
             }
         }
-        .listRowInsets(EdgeInsets(top: 4, leading: 18, bottom: 8, trailing: 18))
+        .contentMargins(.horizontal, 18, for: .scrollContent)
+        // Each filter has its own list, so bring the chosen one back into view.
+        .onAppear { if selection != NewFilter.new.rawValue { proxy.scrollTo(selection, anchor: .center) } }
+        }
+        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
     }
@@ -100,6 +105,7 @@ struct NewView: View {
         .foregroundStyle(on ? Color.auxBackground : Color.primary)
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
+        .id(id)
     }
 }
 

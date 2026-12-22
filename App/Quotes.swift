@@ -166,6 +166,14 @@ struct BookmarkCopyButton: View {
     }
 }
 
+/// A moment caught when Bookmark was tapped.
+struct BookmarkDraft: Identifiable {
+    let id = UUID()
+    let episode: Episode
+    let time: Double
+    let lines: [SpokenLine]
+}
+
 /// Saves a moment with the words being said, or edits one you saved.
 struct BookmarkEditor: View {
     @Environment(PlayerEngine.self) private var engine

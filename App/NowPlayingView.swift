@@ -11,11 +11,12 @@ struct NowPlayingView: View {
     @State private var showingTranscript = false
     @State private var showingQueue = false
     @State private var showingChapters = false
-    @State private var addingBookmark = false
     @State private var showingEffects = false
     @State private var showingSpeed = false
     @State private var showingFullVideo = false
-    @State private var bookmarkTime: Double = 0
+    /// The moment being bookmarked. Handed to the sheet as its item, because a sheet opened with a plain
+    /// true or false can be given the value this had before.
+    @State private var bookmarkDraft: BookmarkDraft?
     @AppStorage(PlayerEngine.skipBackKey) private var skipBack = 15
     @AppStorage(PlayerEngine.skipForwardKey) private var skipForward = 30
 
@@ -52,14 +53,14 @@ struct NowPlayingView: View {
             case "chapters": showingChapters = true
             case "effects": showingEffects = true
             case "speed": showingSpeed = true
-            case "bookmark": startBookmark()
+            case "bookmark": Task { try? await Task.sleep(for: .seconds(1.5)); startBookmark() }
             default: break
             }
         }
         #endif
-        .sheet(isPresented: $addingBookmark) {
-            if let episode = engine.current { BookmarkEditor(episode: episode, time: bookmarkTime, lines: engine.spokenLines) }
-        }
+        .sheet(item: $bookmarkDraft) { BookmarkEditor(episode: $0.episode, time: $0.time, lines: $0.lines) }
+        // The player is always dark, so the clock and its sheets are too, whatever the theme.
+        .preferredColorScheme(.dark)
     }
 
     private func content(_ episode: Episode) -> some View {
@@ -280,8 +281,8 @@ struct NowPlayingView: View {
     }
 
     private func startBookmark() {
-        bookmarkTime = engine.currentTime
-        addingBookmark = true
+        guard let episode = engine.current else { return }
+        bookmarkDraft = BookmarkDraft(episode: episode, time: engine.currentTime, lines: engine.spokenLines)
     }
 
     private func moreMenu(_ episode: Episode) -> some View {

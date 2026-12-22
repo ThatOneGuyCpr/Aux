@@ -80,7 +80,7 @@ struct TranscriptView: View {
             .onChange(of: lines.count) { _, count in
                 guard count > 12, RunMode.sheet == "quote" else { return }
                 quoting = true
-                picked = 9...11
+                picked = 2...4
             }
             #endif
         }

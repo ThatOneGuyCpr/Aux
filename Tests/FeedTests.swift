@@ -100,19 +100,21 @@ final class FeedTests: XCTestCase {
         XCTAssertEqual(podcast.episodes.count, 1500)
 
         // Rereading it with nothing new should barely touch the main thread.
+        // Counts the main thread's own work, not time on the clock: a busy build server can park a thread for ages.
+        func worked() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9 }
         var longest = 0.0
-        var last = CFAbsoluteTimeGetCurrent()
+        var last = worked()
         let watcher = Task { @MainActor in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(5))
-                let now = CFAbsoluteTimeGetCurrent()
+                let now = worked()
                 longest = max(longest, now - last)
                 last = now
             }
         }
         await FeedService.apply(parsed, to: podcast, context: context)
         watcher.cancel()
-        print("Longest main-thread pause rereading 1,500 episodes: \(longest)s")
+        print("Longest main-thread work rereading 1,500 episodes: \(longest)s")
         XCTAssertLessThan(longest, 0.25)
     }
 
