@@ -1,0 +1,821 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild build-for-testing -project Aux.xcodeproj -scheme Aux -destination id=DB08AE1A-D7E2-463C-83A7-78FF7C255904 -derivedDataPath dd CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (2 targets)
+    Target 'AuxTests' in project 'Aux'
+        ➜ Explicit dependency on target 'Aux' in project 'Aux'
+    Target 'Aux' in project 'Aux' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/Aux/Aux/App/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+Build description signature: 14b747cba29b2613eaf15479c54ce13c
+Build description path: /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/XCBuildData/14b747cba29b2613eaf15479c54ce13c.xcbuilddata
+ClangStatCache /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk /Users/runner/work/Aux/Aux/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+    cd /Users/runner/work/Aux/Aux/Aux.xcodeproj
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -o /Users/runner/work/Aux/Aux/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+
+CreateBuildDirectory /Users/runner/work/Aux/Aux/dd/Build/Products
+    cd /Users/runner/work/Aux/Aux/Aux.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Aux/Aux/dd/Build/Products
+
+CreateBuildDirectory /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex
+    cd /Users/runner/work/Aux/Aux/Aux.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex
+
+CreateBuildDirectory /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /Users/runner/work/Aux/Aux/Aux.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux-c702d25ec10bda38ac49d7ab8dfc6312-VFS-iphonesimulator/all-product-headers.yaml
+    cd /Users/runner/work/Aux/Aux/Aux.xcodeproj
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux-c702d25ec10bda38ac49d7ab8dfc6312-VFS-iphonesimulator/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /Users/runner/work/Aux/Aux/Aux.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/runner/work/Aux/Aux/Aux.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+CreateBuildDirectory /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator
+    cd /Users/runner/work/Aux/Aux/Aux.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/empty-AuxTests.plist (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/empty-AuxTests.plist
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests_const_extract_protocols.json (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.SwiftFileList (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.SwiftConstValuesFileList (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests-OutputFileMap.json (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.LinkFileList (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests.hmap (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests.DependencyStaticMetadataFileList (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests.DependencyMetadataFileList (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-project-headers.hmap (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-own-target-headers.hmap (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-generated-files.hmap (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-all-target-headers.hmap (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-all-non-framework-target-headers.hmap (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux_const_extract_protocols.json (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.SwiftFileList (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.SwiftConstValuesFileList (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.LinkFileList (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux-OutputFileMap.json (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux.hmap (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux.DependencyStaticMetadataFileList (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux.DependencyMetadataFileList (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-project-headers.hmap (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-own-target-headers.hmap (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-generated-files.hmap (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-all-target-headers.hmap (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-all-non-framework-target-headers.hmap (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-DebugDylibPath-normal-x86_64.txt (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-DebugDylibPath-normal-x86_64.txt
+
+WriteAuxiliaryFile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-DebugDylibInstallName-normal-x86_64.txt (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    write-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-DebugDylibInstallName-normal-x86_64.txt
+
+MkDir /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /bin/mkdir -p /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest
+
+MkDir /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /bin/mkdir -p /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns
+
+MkDir /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /bin/mkdir -p /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks
+
+MkDir /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /bin/mkdir -p /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app
+
+Ld /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/__preview.dylib normal (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios26.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -install_name @rpath/Aux.debug.dylib -Xlinker -dead_strip -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux_dependency_info.dat -o /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/__preview.dylib
+
+MkDir /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_output/thinned (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /bin/mkdir -p /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_output/thinned
+
+MkDir /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_output/unthinned (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /bin/mkdir -p /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_output/unthinned
+
+GenerateAssetSymbols /Users/runner/work/Aux/Aux/App/Assets.xcassets (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/Aux/Aux/App/Assets.xcassets --compile /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_dependencies --output-partial-info-plist /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_generated_info.plist --app-icon AppIcon --include-all-app-icons --alternate-app-icon AppIcon-Midnight --alternate-app-icon AppIcon-Paper --alternate-app-icon AppIcon-Indigo --alternate-app-icon AppIcon-Gold --compress-pngs --enable-on-demand-resources YES --development-region en --target-device iphone --minimum-deployment-target 26.0 --platform iphonesimulator --bundle-identifier com.auxpod.app --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/GeneratedAssetSymbols.h
+/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks/libXCTestSwiftSupport.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks/libXCTestBundleInject.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestBundleInject.dylib (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestBundleInject.dylib /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks/XCUnit.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks/XCUIAutomation.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks/XCTestSupport.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks/XCTestCore.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks/XCTest.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks/XCTAutomationSupport.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks/Testing.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks
+
+CompileAssetCatalogVariant thinned /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app /Users/runner/work/Aux/Aux/App/Assets.xcassets (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/Aux/Aux/App/Assets.xcassets --compile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --include-all-app-icons --alternate-app-icon AppIcon-Midnight --alternate-app-icon AppIcon-Paper --alternate-app-icon AppIcon-Indigo --alternate-app-icon AppIcon-Gold --compress-pngs --enable-on-demand-resources YES --filter-for-thinning-device-configuration iPhone18,5 --filter-for-device-os-version 26.4.1 --development-region en --target-device iphone --minimum-deployment-target 26.0 --platform iphonesimulator
+/* com.apple.actool.compilation-results */
+/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_generated_info.plist_thinned
+/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_output/thinned/AppIcon60x60@2x.png
+/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_output/thinned/AppIcon76x76@2x~ipad.png
+/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_output/thinned/Assets.car
+
+
+SwiftDriver Aux normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Aux -Onone @/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target x86_64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Aux/Aux/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Aux/Aux/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-generated-files.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-own-target-headers.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-project-headers.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux-Swift.h -working-directory /Users/runner/work/Aux/Aux -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_AvailabilityInternal-A4QWHAFGAP4MC52ENQDEGY4OY.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/DeveloperToolsSupport-31NM5F14GJHHB309QQG1NHY1G.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_Builtin_stdbool-8PA1OD8DUU7AOAF2PCX8KZRIT.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/ptrauth-CRZW7HDNFZGMUMIHC1CKD9NZN.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_Builtin_float-18NYDUX0TBFX600D5C7ZF1UXG.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/ptrcheck-E14F49244IG5OZSBQ8XUYWAJE.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_Builtin_stddef-89G4B245TL43OXIY2HP1D2GQK.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_Builtin_stdarg-2IFWVXOHUGOUUQR7DE248EJXN.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_DarwinFoundation1-4VZMSLBFJ3O3JUQ8LFPKK6L0Z.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/SwiftShims-EUFB9S5ONMN12Z8DQO5NVU9HW.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_SwiftConcurrencyShims-BCN5FCPOZGYAPBI816NCQPLSC.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_DarwinFoundation2-189A0YEIQG3FICFVMO4QVSWRT.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_Builtin_limits-EMRIZX82IQQJPJIREU0DJDMN3.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/ExtensionFoundation-C1WZJFGXS1K0DH9XULKL881UJ.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/sys_types-BEGZ2H4OSGGR8FWV2QHJE6EXE.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_Builtin_tgmath-AV7HPWH4MV4DCVUIBK2BCR7XW.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_Builtin_stdint-7YKKJYZJ2Z2IIB686L59EM5KR.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_DarwinFoundation3-CCL65821VFMTXYU7I4FLGAE6X.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_Builtin_stdatomic-35KLNRD9ASWHKIWZACUUFRL58.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_Builtin_intrinsics-AQ5JLT51MEXIXKI29QKP53PGM.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_Builtin_inttypes-CEK8GDKKF4LTVBJSQJIK0MAF3.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Darwin-6VX7CE11SF9OOZ0ES8K01GVEV.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/MachO-3OL61ULIRZILMIGB5BM2WBO12.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/ObjectiveC-7MWO9M69LW9Y9A2LVGIHE6QUJ.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/os_object-5C4KDYEGN6Y72CW90OQD6DN34.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/os_workgroup-38GAM2327L7GCFDB0247DAK4W.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Dispatch-4U5GC07KAIFOMDJHJRKD2PUS6.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/simd-CAI0BCGP69K01J4YC02R7EFNV.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/XPC-COYFTT6W8F84S9YYKV68E4JXM.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/dnssd-45N358V1UJCP2OWFC6GIPN4U7.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreFoundation-8UFJM7XI9ZXM905Y99C0E48RB.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/os-8QM8JVI5W9GFRGTR684JEL1S5.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreAudioTypes-3TZGIE96URP7LI891TFTQ0EOR.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Security-95JG26W4AFHQ6Z9AC9T7950OT.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreGraphics-9PF5W4PQ86K33QEWOXIOYTX47.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreAudio-8YDTVPJVTQFV9IOGPLAJ5O5WN.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CFNetwork-CCTPEFDBFXXZ42DI1MROV0809.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreText-AIZCRORAU0DC6A0L9PPYLA7LO.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/ImageIO-E53ASFW3RKD6APHXXBJRI0Q60.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Foundation-551YM3KJWDKF3AKEYU5P0VT1F.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Spatial-4USFJKB4DZ5PTQAM48QNZ0PR1.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/UniformTypeIdentifiers-25UBM936KYKNYH21M0CI3TCEM.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/UIUtilities-C4GY51BT8QZ6YRWMSBJJ6JUPH.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/OSLog-1AECDOBMVCK8MN21ZM64SM1N0.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/DataDetection-62GQY1WF411HMASNAOA7NIFNY.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/OpenGLES-9L5NUTWHOHEELRDNYG914A2D1.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/LocalAuthentication-270V4JXX2GI68KEN0FDJ6KSJH.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/UserNotifications-EWV02AT877GQO01RYHBGT8ZIJ.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/_LocationEssentials-10A2RAYUM6KGIASPUX989G72N.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/NaturalLanguage-E1FTW8CX6EA9JXX7HHNX0Y1RY.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/FileProvider-AOLFKSI9Y53L4JNVNKEF3Y5XK.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/IOSurface-8QRJZ8PW2SCWTOANYJNQKM9PA.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreLocation-CDBB0XTNQQPX5EVRMO2TW7MMC.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Symbols-AS9ISZL5JISO42JLAWUI4QTCA.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreTransferable-7RZ1VCSC4MBFKF7BQ0P8RMPOK.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/MediaAccessibility-3TA3572018O9HSLX3LOHE6A92.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Metal-9LWJXTDY97W26DFS5BMBGKHCC.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Accessibility-4CLLP4HTVL3PWDT7RDBWSNBEK.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreMotion-X8ZI0YAVMFDDK3YWOPGMYVW0.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Network-B7NK9GVCN72N2DNM8CG6MGOD4.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreMIDI-6XGNWR62QJNMYRKUW55OTWSP4.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreData-6789YCXNMKLRV8GM5UK4KQNRV.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/AVRouting-8O9O2RZFLOQGKIUX1Z4O93EFB.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreVideo-7MEHJGGK1FIM7VFRIKTS2GIU8.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/AudioToolbox-D6U74B5ZOLAEQH1I1DXMYG9PY.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreMedia-B9Q6X86FT1EQKWP4TTQEOEZR9.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/QuartzCore-8L1BS47ITGQ8EZN9AIR47POE3.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/CoreImage-24NSLTU43BUFZHXELDYQSIZ7A.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Accelerate-4KRKWP7QROPK4B38FSTLKSHVU.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/SwiftUICore-9IZ1X8EEX99WD2FO7A4ECXQ5E.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/MediaToolbox-2GXW79PX3Q6CZI7M38P03J46L.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/AVFAudio-M8GP3AYT3B2BY506SWCPRKAW.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/UIKit-237Q6MEJS4NNCPDZED2JBXASA.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/AVFoundation-COTY9ZUEA95MOEQ8LCKBNS4CO.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Photos-B7P4JGSSASY15N4T4K8Z58132.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Speech-AE038SND2780QE7HG1UHUYB9.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/PhotosUI-68R0L87V21PQULOIN1V5SXFUV.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/SwiftUI-5EFZNGRYZYN7GRP95X01BH5T0.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/MediaPlayer-43ZRXFD9T3120DYXSG6HMYH57.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/AVKit-AZFYQKZCCZC54O80RSKDIE120.pcm
+
+LinkAssetCatalog /Users/runner/work/Aux/Aux/App/Assets.xcassets (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-linkAssetCatalog --thinned /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app --plist-output /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/AppIcon60x60@2x.png (in target 'Aux' from project 'Aux')
+note: Emplaced /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Assets.car (in target 'Aux' from project 'Aux')
+note: Emplaced /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/AppIcon76x76@2x~ipad.png (in target 'Aux' from project 'Aux')
+
+ProcessInfoPlistFile /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Info.plist /Users/runner/work/Aux/Aux/App/Info.plist (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-infoPlistUtility /Users/runner/work/Aux/Aux/App/Info.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/assetcatalog_generated_info.plist -o /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Info.plist
+
+SwiftEmitModule normal x86_64 Emitting\ module\ for\ Aux (in target 'Aux' from project 'Aux')
+
+EmitSwiftModule normal x86_64 (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 Compiling\ ShowView.swift,\ ShowsView.swift,\ SpeechTranscription.swift,\ SpeedSheet.swift,\ Stats.swift,\ StoreAPI.swift,\ TranscriptView.swift,\ Transcripts.swift,\ Undo.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/Aux/Aux/App/ShowView.swift /Users/runner/work/Aux/Aux/App/ShowsView.swift /Users/runner/work/Aux/Aux/App/SpeechTranscription.swift /Users/runner/work/Aux/Aux/App/SpeedSheet.swift /Users/runner/work/Aux/Aux/App/Stats.swift /Users/runner/work/Aux/Aux/App/StoreAPI.swift /Users/runner/work/Aux/Aux/App/TranscriptView.swift /Users/runner/work/Aux/Aux/App/Transcripts.swift /Users/runner/work/Aux/Aux/App/Undo.swift /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'Aux' from project 'Aux')
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/ShowView.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/ShowsView.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/SpeechTranscription.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/SpeedSheet.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Stats.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/StoreAPI.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/TranscriptView.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Transcripts.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Undo.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 Compiling\ Models.swift,\ NewView.swift,\ NowPlayingView.swift,\ PlaybackSettings.swift,\ PlayerEngine.swift,\ Playlists.swift,\ PodcastIndex.swift,\ Quotes.swift,\ Recommender.swift,\ Selection.swift /Users/runner/work/Aux/Aux/App/Models.swift /Users/runner/work/Aux/Aux/App/NewView.swift /Users/runner/work/Aux/Aux/App/NowPlayingView.swift /Users/runner/work/Aux/Aux/App/PlaybackSettings.swift /Users/runner/work/Aux/Aux/App/PlayerEngine.swift /Users/runner/work/Aux/Aux/App/Playlists.swift /Users/runner/work/Aux/Aux/App/PodcastIndex.swift /Users/runner/work/Aux/Aux/App/Quotes.swift /Users/runner/work/Aux/Aux/App/Recommender.swift /Users/runner/work/Aux/Aux/App/Selection.swift (in target 'Aux' from project 'Aux')
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Models.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/NewView.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/NowPlayingView.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/PlaybackSettings.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/PlayerEngine.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Playlists.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/PodcastIndex.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Quotes.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Recommender.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Selection.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 Compiling\ Demo.swift,\ Diagnostics.swift,\ Downloads.swift,\ EpisodeView.swift,\ FeedParser.swift,\ FeedService.swift,\ ForYouView.swift,\ Library.swift,\ LibraryTransfer.swift,\ Media.swift /Users/runner/work/Aux/Aux/App/Demo.swift /Users/runner/work/Aux/Aux/App/Diagnostics.swift /Users/runner/work/Aux/Aux/App/Downloads.swift /Users/runner/work/Aux/Aux/App/EpisodeView.swift /Users/runner/work/Aux/Aux/App/FeedParser.swift /Users/runner/work/Aux/Aux/App/FeedService.swift /Users/runner/work/Aux/Aux/App/ForYouView.swift /Users/runner/work/Aux/Aux/App/Library.swift /Users/runner/work/Aux/Aux/App/LibraryTransfer.swift /Users/runner/work/Aux/Aux/App/Media.swift (in target 'Aux' from project 'Aux')
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Demo.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Diagnostics.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Downloads.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/EpisodeView.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/FeedParser.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/FeedService.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/ForYouView.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Library.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/LibraryTransfer.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Media.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 Compiling\ AdMatcher.swift,\ Appearance.swift,\ AppearanceSettings.swift,\ AudioEffects.swift,\ AuxApp.swift,\ BackupExtras.swift,\ BookFeatures.swift,\ Books.swift,\ BrowseView.swift,\ Components.swift /Users/runner/work/Aux/Aux/App/AdMatcher.swift /Users/runner/work/Aux/Aux/App/Appearance.swift /Users/runner/work/Aux/Aux/App/AppearanceSettings.swift /Users/runner/work/Aux/Aux/App/AudioEffects.swift /Users/runner/work/Aux/Aux/App/AuxApp.swift /Users/runner/work/Aux/Aux/App/BackupExtras.swift /Users/runner/work/Aux/Aux/App/BookFeatures.swift /Users/runner/work/Aux/Aux/App/Books.swift /Users/runner/work/Aux/Aux/App/BrowseView.swift /Users/runner/work/Aux/Aux/App/Components.swift (in target 'Aux' from project 'Aux')
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/AdMatcher.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Appearance.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/AppearanceSettings.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/AudioEffects.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/AuxApp.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/BackupExtras.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/BookFeatures.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Books.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/BrowseView.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/App/Components.swift (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftDriverJobDiscovery normal x86_64 Emitting module for Aux (in target 'Aux' from project 'Aux')
+
+SwiftDriver\ Compilation\ Requirements Aux normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Aux -Onone @/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target x86_64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Aux/Aux/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Aux/Aux/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-generated-files.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-own-target-headers.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-project-headers.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux-Swift.h -working-directory /Users/runner/work/Aux/Aux -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal x86_64 Compiling ShowView.swift, ShowsView.swift, SpeechTranscription.swift, SpeedSheet.swift, Stats.swift, StoreAPI.swift, TranscriptView.swift, Transcripts.swift, Undo.swift, GeneratedAssetSymbols.swift (in target 'Aux' from project 'Aux')
+
+SwiftMergeGeneratedHeaders /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/Aux-Swift.h /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux-Swift.h (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-swiftHeaderTool -arch x86_64 /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux-Swift.h -o /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/Aux-Swift.h
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.swiftmodule/x86_64-apple-ios-simulator.swiftmodule /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.swiftmodule (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.swiftmodule /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.swiftmodule/x86_64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.swiftmodule/x86_64-apple-ios-simulator.swiftdoc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.swiftdoc (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.swiftdoc /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.swiftmodule/x86_64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.swiftmodule/x86_64-apple-ios-simulator.abi.json /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.abi.json (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.abi.json /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.swiftmodule/x86_64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.swiftmodule/Project/x86_64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.swiftsourceinfo (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.swiftsourceinfo /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.swiftmodule/Project/x86_64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriver AuxTests normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name AuxTests -Onone @/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target x86_64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Aux/Aux/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Aux/Aux/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-generated-files.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-own-target-headers.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-project-headers.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests-Swift.h -working-directory /Users/runner/work/Aux/Aux -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal x86_64 Compiling Demo.swift, Diagnostics.swift, Downloads.swift, EpisodeView.swift, FeedParser.swift, FeedService.swift, ForYouView.swift, Library.swift, LibraryTransfer.swift, Media.swift (in target 'Aux' from project 'Aux')
+
+SwiftDriverJobDiscovery normal x86_64 Compiling Models.swift, NewView.swift, NowPlayingView.swift, PlaybackSettings.swift, PlayerEngine.swift, Playlists.swift, PodcastIndex.swift, Quotes.swift, Recommender.swift, Selection.swift (in target 'Aux' from project 'Aux')
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-3JWVN1FLGA1NO5SGTDCHD1D6H.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-7TMHO7AC66MKMWOG72UJ55W00.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface x86_64 /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-2HVOVCZBYY6PL.swiftmodule
+
+SwiftExplicitDependencyCompileModuleFromInterface x86_64 /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-DNGTT94Q6IRV.swiftmodule
+
+SwiftEmitModule normal x86_64 Emitting\ module\ for\ AuxTests (in target 'AuxTests' from project 'Aux')
+
+EmitSwiftModule normal x86_64 (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 Compiling\ BackupTests.swift,\ DownloadTests.swift /Users/runner/work/Aux/Aux/Tests/BackupTests.swift /Users/runner/work/Aux/Aux/Tests/DownloadTests.swift (in target 'AuxTests' from project 'Aux')
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/Tests/BackupTests.swift (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/Tests/DownloadTests.swift (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 Compiling\ TranscriptTests.swift /Users/runner/work/Aux/Aux/Tests/TranscriptTests.swift (in target 'AuxTests' from project 'Aux')
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/Tests/TranscriptTests.swift (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 Compiling\ QuoteTests.swift /Users/runner/work/Aux/Aux/Tests/QuoteTests.swift (in target 'AuxTests' from project 'Aux')
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/Tests/QuoteTests.swift (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftDriverJobDiscovery normal x86_64 Emitting module for AuxTests (in target 'AuxTests' from project 'Aux')
+
+SwiftDriver\ Compilation\ Requirements AuxTests normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name AuxTests -Onone @/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target x86_64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Aux/Aux/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Aux/Aux/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-generated-files.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-own-target-headers.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-project-headers.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests-Swift.h -working-directory /Users/runner/work/Aux/Aux -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal x86_64 Compiling TranscriptTests.swift (in target 'AuxTests' from project 'Aux')
+
+SwiftCompile normal x86_64 Compiling\ FeedTests.swift,\ PlaybackTests.swift /Users/runner/work/Aux/Aux/Tests/FeedTests.swift /Users/runner/work/Aux/Aux/Tests/PlaybackTests.swift (in target 'AuxTests' from project 'Aux')
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/Tests/FeedTests.swift (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/Aux/Aux/Tests/PlaybackTests.swift (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    
+
+SwiftMergeGeneratedHeaders /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/DerivedSources/AuxTests-Swift.h /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests-Swift.h (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-swiftHeaderTool -arch x86_64 /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests-Swift.h -o /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/DerivedSources/AuxTests-Swift.h
+
+SwiftDriverJobDiscovery normal x86_64 Compiling QuoteTests.swift (in target 'AuxTests' from project 'Aux')
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/AuxTests.swiftmodule/x86_64-apple-ios-simulator.swiftmodule /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.swiftmodule (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.swiftmodule /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/AuxTests.swiftmodule/x86_64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/AuxTests.swiftmodule/x86_64-apple-ios-simulator.swiftdoc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.swiftdoc (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.swiftdoc /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/AuxTests.swiftmodule/x86_64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/AuxTests.swiftmodule/x86_64-apple-ios-simulator.abi.json /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.abi.json (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.abi.json /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/AuxTests.swiftmodule/x86_64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/AuxTests.swiftmodule/Project/x86_64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.swiftsourceinfo (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.swiftsourceinfo /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/AuxTests.swiftmodule/Project/x86_64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal x86_64 Compiling BackupTests.swift, DownloadTests.swift (in target 'AuxTests' from project 'Aux')
+
+SwiftDriverJobDiscovery normal x86_64 Compiling FeedTests.swift, PlaybackTests.swift (in target 'AuxTests' from project 'Aux')
+
+SwiftDriver\ Compilation AuxTests normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name AuxTests -Onone @/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target x86_64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Aux/Aux/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Aux/Aux/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-generated-files.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-own-target-headers.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests-project-headers.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests-Swift.h -working-directory /Users/runner/work/Aux/Aux -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal x86_64 Compiling AdMatcher.swift, Appearance.swift, AppearanceSettings.swift, AudioEffects.swift, AuxApp.swift, BackupExtras.swift, BookFeatures.swift, Books.swift, BrowseView.swift, Components.swift (in target 'Aux' from project 'Aux')
+
+SwiftDriver\ Compilation Aux normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Aux -Onone @/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target x86_64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Aux/Aux/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Aux/Aux/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Aux/Aux/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-generated-files.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-own-target-headers.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-project-headers.hmap -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux-Swift.h -working-directory /Users/runner/work/Aux/Aux -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Aux.debug.dylib normal (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios26.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -filelist /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.LinkFileList -install_name @rpath/Aux.debug.dylib -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.swiftmodule @/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux-linker-args.resp -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -o /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Aux.debug.dylib
+
+ConstructStubExecutorLinkFileList /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-ExecutorLinkFileList-normal-x86_64.txt (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    construct-stub-executor-link-file-list /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Aux.debug.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-ExecutorLinkFileList-normal-x86_64.txt
+note: Using stub executor library with Swift entry point. (in target 'Aux' from project 'Aux')
+
+Ld /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Aux normal (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios26.0-simulator -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -Xlinker -rpath -Xlinker @executable_path -Xlinker -rpath -Xlinker @executable_path/Frameworks -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-DebugDylibPath-normal-x86_64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-DebugDylibInstallName-normal-x86_64.txt -Xlinker -filelist -Xlinker /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux-ExecutorLinkFileList-normal-x86_64.txt /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Aux.debug.dylib -o /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Aux
+
+CopySwiftLibs /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Aux.debug.dylib --scan-folder /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks --scan-folder /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns --scan-folder /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/SystemExtensions --scan-folder /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Extensions --platform iphonesimulator --toolchain /Users/runner/Library/Developer/DVTDownloads/MetalToolchain/mounts/5f4a441a6d0a11f2e9b28c67384263afe92320f7/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Users/runner/Library/Developer/DVTDownloads/MetalToolchain/mounts/5f4a441a6d0a11f2e9b28c67384263afe92320f7/Metal.xctoolchain --module-name Aux --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 26.0 --bundle-identifier com.auxpod.app --output /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app --target-triple x86_64-apple-ios26.0-simulator --binary-file /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Aux --dependency-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux_dependency_info.dat --stringsdata-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.SwiftFileList --metadata-file-list /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Objects-normal/x86_64/Aux.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-22 20:58:09.878 appintentsmetadataprocessor[11409:40557] Starting appintentsmetadataprocessor export
+2026-12-22 20:58:09.906 appintentsmetadataprocessor[11409:40557] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+AppIntentsSSUTraining (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Info.plist --temp-dir-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/ssu --bundle-id com.auxpod.app --product-path /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app --extracted-metadata-path /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Metadata.appintents --metadata-file-list /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/Aux.build/Aux.DependencyMetadataFileList --source-file /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Info.plist --archive-ssu-assets
+2026-12-22 20:58:09.983 appintentsnltrainingprocessor[11427:40593] Parsing options for appintentsnltrainingprocessor
+2026-12-22 20:58:09.983 appintentsnltrainingprocessor[11427:40593] Starting AppIntents SSU YAML Generation
+2026-12-22 20:58:10.034 appintentsnltrainingprocessor[11427:40593] No AppShortcuts found - Skipping.
+
+ProcessInfoPlistFile /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/Info.plist /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/empty-AuxTests.plist (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-infoPlistUtility /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/empty-AuxTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -format binary -platform iphonesimulator -o /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/Info.plist
+
+Ld /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/AuxTests normal (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios26.0-simulator -bundle -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -L/Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -filelist /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.LinkFileList -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -bundle_loader /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Aux -Xlinker -object_path_lto -Xlinker /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.swiftmodule @/Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests-linker-args.resp -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/Aux.debug.dylib -o /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/AuxTests
+
+CopySwiftLibs /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/AuxTests --scan-folder /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/Frameworks --scan-folder /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/PlugIns --scan-folder /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/SystemExtensions --scan-folder /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/Extensions --platform iphonesimulator --toolchain /Users/runner/Library/Developer/DVTDownloads/MetalToolchain/mounts/5f4a441a6d0a11f2e9b28c67384263afe92320f7/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Users/runner/Library/Developer/DVTDownloads/MetalToolchain/mounts/5f4a441a6d0a11f2e9b28c67384263afe92320f7/Metal.xctoolchain --module-name AuxTests --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 26.0 --bundle-identifier com.auxpod.app.tests --output /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest --target-triple x86_64-apple-ios26.0-simulator --binary-file /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/AuxTests --dependency-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests_dependency_info.dat --stringsdata-file /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.SwiftFileList --metadata-file-list /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/Objects-normal/x86_64/AuxTests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-22 20:58:10.956 appintentsmetadataprocessor[11539:40854] Starting appintentsmetadataprocessor export
+2026-12-22 20:58:10.959 appintentsmetadataprocessor[11539:40854] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+AppIntentsSSUTraining (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/Info.plist --temp-dir-path /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/ssu --bundle-id com.auxpod.app.tests --product-path /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest --extracted-metadata-path /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/Metadata.appintents --metadata-file-list /Users/runner/work/Aux/Aux/dd/Build/Intermediates.noindex/Aux.build/Debug-iphonesimulator/AuxTests.build/AuxTests.DependencyMetadataFileList --source-file /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest/Info.plist --archive-ssu-assets
+2026-12-22 20:58:10.990 appintentsnltrainingprocessor[11543:40861] Parsing options for appintentsnltrainingprocessor
+2026-12-22 20:58:10.991 appintentsnltrainingprocessor[11543:40861] Starting AppIntents SSU YAML Generation
+2026-12-22 20:58:10.991 appintentsnltrainingprocessor[11543:40861] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-RegisterExecutionPolicyException /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest
+
+Touch /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest (in target 'AuxTests' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /usr/bin/touch -c /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app/PlugIns/AuxTests.xctest
+
+RegisterExecutionPolicyException /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-RegisterExecutionPolicyException /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app
+
+Validate /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    builtin-validationUtility /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app (in target 'Aux' from project 'Aux')
+    cd /Users/runner/work/Aux/Aux
+    /usr/bin/touch -c /Users/runner/work/Aux/Aux/dd/Build/Products/Debug-iphonesimulator/Aux.app
+
+** TEST BUILD SUCCEEDED **
+

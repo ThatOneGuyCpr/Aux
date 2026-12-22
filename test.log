@@ -1,0 +1,256 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Aux.xcodeproj -scheme Aux -destination id=DB08AE1A-D7E2-463C-83A7-78FF7C255904 -derivedDataPath dd CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+2026-12-22 20:58:39.831969+0000 Aux[12462:44284] [Core] {"msg":"file does not exist... clearing", "file":/Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.4.simruntime/Contents/Resources/RuntimeRoot/private/var/Managed Preferences/kCFPreferencesCurrentUser/com.apple.CoreMotion.plist, "error":Error Domain=NSCocoaErrorDomain Code=260 "The file “com.apple.CoreMotion.plist” couldn’t be opened because there is no such file." UserInfo={NSFilePath=/Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.4.simruntime/Contents/Resources/RuntimeRoot/private/var/Managed Preferences/kCFPreferencesCurrentUser/com.apple.CoreMotion.plist, NSURL=file:///Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS%2026.4.simruntime/Contents/Resources/RuntimeRoot/private/var/Managed%20Preferences/kCFPreferencesCurrentUser/com.apple.CoreMotion.plist, NSUnderlyingError=0x600000c06fd0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}}
+2026-12-22 20:58:41.637462+0000 Aux[12462:44332] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-22 20:58:41.847047+0000 Aux[12462:43811] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-22 20:58:42.308544+0000 Aux[12462:44331] [plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0x600000320760> F8BB1C28-BAE8-11D6-9C31-00039315CD46
+2026-12-22 20:58:42.540388+0000 Aux[12462:44315] [AQ]        LoudnessManager.mm:1755  ReadPListFile: unable to open stream for LoudnessManager plist
+2026-12-22 20:58:42.540699+0000 Aux[12462:44315] [AQ]        LoudnessManager.mm:1261  GetHardwarePlatformKey: cannot get acoustic ID
+2026-12-22 20:58:42.541037+0000 Aux[12462:44315] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:42.541541+0000 Aux[12462:44315] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:42.664921+0000 Aux[12462:44315] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:42.669852+0000 Aux[12462:44315] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:42.765642+0000 Aux[12462:44718] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+2026-12-22 20:58:43.384763+0000 Aux[12462:43811] fopen failed for data file: errno = 2 (No such file or directory)
+Test Suite 'All tests' started at 2026-12-22 20:58:44.179.
+Test Suite 'AuxTests.xctest' started at 2026-12-22 20:58:44.180.
+Test Suite 'BackupTests' started at 2026-12-22 20:58:44.181.
+Test Case '-[AuxTests.BackupTests testAudiobookPicksUpAfterReinstall]' started.
+Test Case '-[AuxTests.BackupTests testAudiobookPicksUpAfterReinstall]' passed (0.327 seconds).
+Test Case '-[AuxTests.BackupTests testSettingsLeaveOutPrivateKeys]' started.
+Test Case '-[AuxTests.BackupTests testSettingsLeaveOutPrivateKeys]' passed (0.022 seconds).
+Test Case '-[AuxTests.BackupTests testStatsKeepTheFullerDay]' started.
+Test Case '-[AuxTests.BackupTests testStatsKeepTheFullerDay]' passed (0.002 seconds).
+Test Suite 'BackupTests' passed at 2026-12-22 20:58:44.543.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.352 (0.362) seconds
+Test Suite 'DownloadTests' started at 2026-12-22 20:58:44.544.
+Test Case '-[AuxTests.DownloadTests testAFewAtATime]' started.
+2026-12-22 20:58:44.966664+0000 Aux[12462:44727] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+2026-12-22 20:58:45.067118+0000 Aux[12462:44727] [unspecified] _container_query_get_result_at_index: error = 2→(98) NOT_CODESIGNED;
+2026-12-22 20:58:45.067295+0000 Aux[12462:44727] [unspecified] container_system_group_path_for_identifier: error = ((container_error_t)98) NOT_CODESIGNED
+2026-12-22 20:58:45.329418+0000 Aux[12462:43849] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:45.329668+0000 Aux[12462:43849] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:45.334455+0000 Aux[12462:44726] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:45.334693+0000 Aux[12462:44726] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+Test Case '-[AuxTests.DownloadTests testAFewAtATime]' passed (1.101 seconds).
+Test Case '-[AuxTests.DownloadTests testBusyServerGetsAnotherTry]' started.
+2026-12-22 20:58:45.839871+0000 Aux[12462:44716] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+Test Case '-[AuxTests.DownloadTests testBusyServerGetsAnotherTry]' passed (0.927 seconds).
+Test Case '-[AuxTests.DownloadTests testDroppedConnectionPicksUpWhereItStopped]' started.
+2026-12-22 20:58:46.797257+0000 Aux[12462:44330] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+2026-12-22 20:58:46.932211+0000 Aux[12462:44330] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:46.932433+0000 Aux[12462:44330] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:46.937537+0000 Aux[12462:44726] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:46.937754+0000 Aux[12462:44726] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:47.284892+0000 Aux[12462:43811] [connection] nw_socket_handle_socket_event [C19:2] Socket SO_ERROR [54: Connection reset by peer]
+2026-12-22 20:58:47.285287+0000 Aux[12462:43811] [connection] nw_read_request_report [C19] Receive failed with error "Connection reset by peer"
+2026-12-22 20:58:47.286022+0000 Aux[12462:43811] [connection] nw_socket_output_finished [C19:2] shutdown(21, SHUT_WR) [57: Socket is not connected]
+2026-12-22 20:58:47.288805+0000 Aux[12462:43811] [Default] Task <69872C1E-24B4-471E-BF0A-6DABC96713BA>.<1> failed strict content length check - expected: 600000, received: 300000, received (uncompressed): 0
+2026-12-22 20:58:47.291781+0000 Aux[12462:44331] [Default] Task <69872C1E-24B4-471E-BF0A-6DABC96713BA>.<1> finished with error [-1005] Error Domain=NSURLErrorDomain Code=-1005 "The network connection was lost." UserInfo={NSURLSessionDownloadTaskResumeData={length = 8471, bytes = 0x62706c69 73743030 d4010203 04050607 ... 00000000 00002061 }, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDownloadTask <69872C1E-24B4-471E-BF0A-6DABC96713BA>.<1>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDownloadTask <69872C1E-24B4-471E-BF0A-6DABC96713BA>.<1>"
+), NSLocalizedDescription=The network connection was lost., NSErrorFailingURLStringKey=http://127.0.0.1:52898/cut.mp3, NSErrorFailingURLKey=http://127.0.0.1:52898/cut.mp3, NSUnderlyingError=0x600000d1fc30 {Error Domain=kCFErrorDomainCFNetwork Code=-1005 "(null)" UserInfo={NSErrorPeerAddressKey=<CFData 0x600002140d70 [0x7ff8400386a8]>{length = 16, capacity = 16, bytes = 0x1002cea27f0000010000000000000000}}}}
+Test Case '-[AuxTests.DownloadTests testDroppedConnectionPicksUpWhereItStopped]' passed (1.172 seconds).
+Test Case '-[AuxTests.DownloadTests testMissingEpisodeSaysSo]' started.
+2026-12-22 20:58:47.959683+0000 Aux[12462:44331] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+Test Case '-[AuxTests.DownloadTests testMissingEpisodeSaysSo]' passed (0.443 seconds).
+Test Case '-[AuxTests.DownloadTests testUnfinishedDownloadsStartAgain]' started.
+2026-12-22 20:58:48.381013+0000 Aux[12462:44331] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+Test Case '-[AuxTests.DownloadTests testUnfinishedDownloadsStartAgain]' passed (0.275 seconds).
+Test Case '-[AuxTests.DownloadTests testWebPageIsNotAnEpisode]' started.
+2026-12-22 20:58:48.612556+0000 Aux[12462:44331] [connection] nw_write_request_report [C26] Send failed with error "Broken pipe"
+2026-12-22 20:58:48.612942+0000 Aux[12462:44331] [connection] nw_socket_handle_socket_event [C26:1] Socket SO_ERROR [54: Connection reset by peer]
+2026-12-22 20:58:48.613184+0000 Aux[12462:44331] [connection] nw_protocol_socket_reset_linger [C26:1] setsockopt SO_LINGER failed [22: Invalid argument]
+2026-12-22 20:58:48.728326+0000 Aux[12462:44317] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+Test Case '-[AuxTests.DownloadTests testWebPageIsNotAnEpisode]' passed (0.471 seconds).
+Test Suite 'DownloadTests' passed at 2026-12-22 20:58:48.947.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 4.389 (4.403) seconds
+Test Suite 'FeedTests' started at 2026-12-22 20:58:48.947.
+Test Case '-[AuxTests.FeedTests testArchiveRulesRespectYourChoice]' started.
+Test Case '-[AuxTests.FeedTests testArchiveRulesRespectYourChoice]' passed (0.018 seconds).
+Test Case '-[AuxTests.FeedTests testBackgroundReadersLeaveTheMainThread]' started.
+Test Case '-[AuxTests.FeedTests testBackgroundReadersLeaveTheMainThread]' passed (0.028 seconds).
+Test Case '-[AuxTests.FeedTests testBigFeedLeavesTheScreenResponsive]' started.
+Longest main-thread work rereading 1,500 episodes: 0.009406171000000185s
+Test Case '-[AuxTests.FeedTests testBigFeedLeavesTheScreenResponsive]' passed (3.597 seconds).
+Test Case '-[AuxTests.FeedTests testBrokenFeedKeepsWhatItRead]' started.
+Test Case '-[AuxTests.FeedTests testBrokenFeedKeepsWhatItRead]' passed (0.004 seconds).
+Test Case '-[AuxTests.FeedTests testDates]' started.
+Test Case '-[AuxTests.FeedTests testDates]' passed (0.006 seconds).
+Test Case '-[AuxTests.FeedTests testDatesHoldUpInParallel]' started.
+Test Case '-[AuxTests.FeedTests testDatesHoldUpInParallel]' passed (0.207 seconds).
+Test Case '-[AuxTests.FeedTests testLaunchCleanupKeepsWhatYouSaved]' started.
+Test Case '-[AuxTests.FeedTests testLaunchCleanupKeepsWhatYouSaved]' passed (0.058 seconds).
+Test Case '-[AuxTests.FeedTests testRefreshAddsUpdatesAndMarksNew]' started.
+Test Case '-[AuxTests.FeedTests testRefreshAddsUpdatesAndMarksNew]' passed (0.034 seconds).
+Test Suite 'FeedTests' passed at 2026-12-22 20:58:52.906.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 3.952 (3.959) seconds
+Test Suite 'PlaybackTests' started at 2026-12-22 20:58:52.906.
+Test Case '-[AuxTests.PlaybackTests testCallWhilePausedStaysPaused]' started.
+2026-12-22 20:58:52.985402+0000 Aux[12462:45523] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:52.985620+0000 Aux[12462:45523] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:52.988703+0000 Aux[12462:45523] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:52.992467+0000 Aux[12462:45523] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:53.028548+0000 Aux[12462:45529] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:53.605601+0000 Aux[12462:45523] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testCallWhilePausedStaysPaused]' passed (1.213 seconds).
+2026-12-22 20:58:54.120849+0000 Aux[12462:45513] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testCallWhilePlayingResumes]' started.
+2026-12-22 20:58:54.123264+0000 Aux[12462:43809] [player] <<<< Async >>>> signalled err=-12785 at <>:3934
+2026-12-22 20:58:54.131604+0000 Aux[12462:45524] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-22 20:58:54.132411+0000 Aux[12462:45513] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:54.200380+0000 Aux[12462:45529] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:54.200658+0000 Aux[12462:45529] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:54.204489+0000 Aux[12462:45529] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:54.207370+0000 Aux[12462:45529] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:54.249752+0000 Aux[12462:45527] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:54.836275+0000 Aux[12462:45523] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:54.850547+0000 Aux[12462:45523] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testCallWhilePlayingResumes]' passed (1.692 seconds).
+Test Case '-[AuxTests.PlaybackTests testChapterEndMath]' started.
+2026-12-22 20:58:55.846272+0000 Aux[12462:45527] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:55.847723+0000 Aux[12462:45513] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testChapterEndMath]' passed (0.039 seconds).
+Test Case '-[AuxTests.PlaybackTests testEndOfChapterStopsAndRestoresVolume]' started.
+2026-12-22 20:58:55.860017+0000 Aux[12462:45513] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:55.918606+0000 Aux[12462:45522] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:55.918829+0000 Aux[12462:45522] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:55.921970+0000 Aux[12462:45522] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:55.924589+0000 Aux[12462:45522] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:55.966034+0000 Aux[12462:45529] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:59.039152+0000 Aux[12462:45529] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testEndOfChapterStopsAndRestoresVolume]' passed (3.190 seconds).
+2026-12-22 20:58:59.046182+0000 Aux[12462:45513] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testEpisodeWithNoAudioStopsTheLastOne]' started.
+2026-12-22 20:58:59.046943+0000 Aux[12462:45499] [player] <<<< Async >>>> signalled err=-12785 at <>:3934
+2026-12-22 20:58:59.054787+0000 Aux[12462:45532] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-22 20:58:59.055188+0000 Aux[12462:45513] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:59.104046+0000 Aux[12462:45672] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:59.104281+0000 Aux[12462:45672] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:58:59.107501+0000 Aux[12462:45672] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:59.109731+0000 Aux[12462:45672] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:59.146651+0000 Aux[12462:45522] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:59.735630+0000 Aux[12462:45522] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:59.739021+0000 Aux[12462:45513] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:58:59.750759+0000 Aux[12462:45513] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testEpisodeWithNoAudioStopsTheLastOne]' passed (1.153 seconds).
+Test Case '-[AuxTests.PlaybackTests testExpiredSleepTimerDoesNotStopTheNextSession]' started.
+2026-12-22 20:59:00.260937+0000 Aux[12462:46412] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:59:00.261353+0000 Aux[12462:46412] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:59:00.264517+0000 Aux[12462:46412] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:00.267587+0000 Aux[12462:46412] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:00.296110+0000 Aux[12462:45672] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:00.873490+0000 Aux[12462:45522] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:01.491232+0000 Aux[12462:45672] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testExpiredSleepTimerDoesNotStopTheNextSession]' passed (2.792 seconds).
+Test Case '-[AuxTests.PlaybackTests testMarkPlayedUndoPutsYouBack]' started.
+2026-12-22 20:59:03.021194+0000 Aux[12462:45522] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:03.023286+0000 Aux[12462:45513] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:03.037395+0000 Aux[12462:45513] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:03.059552+0000 Aux[12462:45522] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:59:03.059865+0000 Aux[12462:45522] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:59:03.062980+0000 Aux[12462:45522] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:03.065215+0000 Aux[12462:45522] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:03.105872+0000 Aux[12462:45529] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:03.683011+0000 Aux[12462:45522] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:03.689915+0000 Aux[12462:46885] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testMarkPlayedUndoPutsYouBack]' passed (0.697 seconds).
+Test Case '-[AuxTests.PlaybackTests testMissingDownloadFallsBackToStreaming]' started.
+2026-12-22 20:59:03.696538+0000 Aux[12462:45524] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-22 20:59:03.696574+0000 Aux[12462:46885] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testMissingDownloadFallsBackToStreaming]' passed (0.046 seconds).
+Test Case '-[AuxTests.PlaybackTests testNotAnAdGoesBackAndSticks]' started.
+2026-12-22 20:59:03.762964+0000 Aux[12462:44332] [Default] Connection 29: received failure notification
+2026-12-22 20:59:03.763191+0000 Aux[12462:44332] [Default] Connection 29: failed to connect 12:8, reason -1
+2026-12-22 20:59:03.763349+0000 Aux[12462:44332] [Default] Connection 29: encountered error(12:8)
+2026-12-22 20:59:03.764415+0000 Aux[12462:44332] [Default] Task <9E30BC04-7371-46B4-BDE2-BC9B62F84CF9>.<1> HTTP load failed, 0/0 bytes (error code: -1003 [12:8])
+2026-12-22 20:59:03.765313+0000 Aux[12462:44717] [Default] Task <9E30BC04-7371-46B4-BDE2-BC9B62F84CF9>.<1> finished with error [-1003] Error Domain=NSURLErrorDomain Code=-1003 "A server with the specified hostname could not be found." UserInfo={_kCFStreamErrorCodeKey=8, NSUnderlyingError=0x600000d5d5c0 {Error Domain=kCFErrorDomainCFNetwork Code=-1003 "(null)" UserInfo={_kCFStreamErrorDomainKey=12, _kCFStreamErrorCodeKey=8, _NSURLErrorNWResolutionReportKey=Resolved 0 endpoints in 18ms using unknown from cache, _NSURLErrorNWPathKey=satisfied (Path is satisfied), interface: en0}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <9E30BC04-7371-46B4-BDE2-BC9B62F84CF9>.<1>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <9E30BC04-7371-46B4-BDE2-BC9B62F84CF9>.<1>"
+), NSLocalizedDescription=A server with the specified hostname could not be found., NSErrorFailingURLStringKey=https://x.invalid/lost.mp3, NSErrorFailingURLKey=https://x.invalid/lost.mp3, _kCFStreamErrorDomainKey=12}
+2026-12-22 20:59:03.767219+0000 Aux[12462:44332] [] HTTPRequest signalled err=-1003 at <>:1472
+2026-12-22 20:59:03.815266+0000 Aux[12462:45527] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:59:03.815671+0000 Aux[12462:45527] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:59:03.819206+0000 Aux[12462:45527] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:03.822976+0000 Aux[12462:45527] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:03.860468+0000 Aux[12462:45522] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:05.898696+0000 Aux[12462:45672] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:05.963098+0000 Aux[12462:45672] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testNotAnAdGoesBackAndSticks]' passed (4.677 seconds).
+Test Case '-[AuxTests.PlaybackTests testPlayButtonFlipsAtOnce]' started.
+2026-12-22 20:59:08.443172+0000 Aux[12462:45672] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:08.445082+0000 Aux[12462:46885] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:08.458588+0000 Aux[12462:46885] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:08.473336+0000 Aux[12462:45529] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:59:08.473583+0000 Aux[12462:45529] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:59:08.477037+0000 Aux[12462:45529] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:08.479485+0000 Aux[12462:45529] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:08.515993+0000 Aux[12462:45672] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:09.104979+0000 Aux[12462:47341] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:09.119015+0000 Aux[12462:47341] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testPlayButtonFlipsAtOnce]' passed (1.338 seconds).
+Test Case '-[AuxTests.PlaybackTests testRemovedDownloadStaysRemoved]' started.
+2026-12-22 20:59:09.789921+0000 Aux[12462:47341] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:09.793965+0000 Aux[12462:46885] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testRemovedDownloadStaysRemoved]' passed (0.042 seconds).
+Test Case '-[AuxTests.PlaybackTests testSeekDoesNotJumpBack]' started.
+2026-12-22 20:59:09.803693+0000 Aux[12462:46885] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:09.864340+0000 Aux[12462:46412] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:59:09.864903+0000 Aux[12462:46412] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-22 20:59:09.870091+0000 Aux[12462:46412] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:09.875564+0000 Aux[12462:46412] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:09.909202+0000 Aux[12462:45529] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:10.449038+0000 Aux[12462:45529] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:10.512203+0000 Aux[12462:45529] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testSeekDoesNotJumpBack]' passed (2.161 seconds).
+Test Suite 'PlaybackTests' passed at 2026-12-22 20:59:11.958.
+	 Executed 12 tests, with 0 failures (0 unexpected) in 19.041 (19.052) seconds
+Test Suite 'QuoteTests' started at 2026-12-22 20:59:11.959.
+Test Case '-[AuxTests.QuoteTests testBookmarkGrabsWhatWasJustSaid]' started.
+Test Case '-[AuxTests.QuoteTests testBookmarkGrabsWhatWasJustSaid]' passed (0.003 seconds).
+Test Case '-[AuxTests.QuoteTests testNewEpisodesJoinUpNextInOrder]' started.
+2026-12-22 20:59:11.984079+0000 Aux[12462:47341] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-22 20:59:11.986566+0000 Aux[12462:46885] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.QuoteTests testNewEpisodesJoinUpNextInOrder]' passed (0.033 seconds).
+Test Case '-[AuxTests.QuoteTests testNotAnAdRanges]' started.
+2026-12-22 20:59:11.997912+0000 Aux[12462:46885] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.QuoteTests testNotAnAdRanges]' passed (0.002 seconds).
+Test Case '-[AuxTests.QuoteTests testOldBookmarksGetTheirWords]' started.
+Test Case '-[AuxTests.QuoteTests testOldBookmarksGetTheirWords]' passed (0.020 seconds).
+Test Case '-[AuxTests.QuoteTests testSentencesSplitAndJoin]' started.
+Test Case '-[AuxTests.QuoteTests testSentencesSplitAndJoin]' passed (0.002 seconds).
+Test Case '-[AuxTests.QuoteTests testSpeakersAreNamedOnlyWhenThereAreSeveral]' started.
+Test Case '-[AuxTests.QuoteTests testSpeakersAreNamedOnlyWhenThereAreSeveral]' passed (0.002 seconds).
+Test Case '-[AuxTests.QuoteTests testSpeedsStayOnTenths]' started.
+Test Case '-[AuxTests.QuoteTests testSpeedsStayOnTenths]' passed (0.002 seconds).
+Test Suite 'QuoteTests' passed at 2026-12-22 20:59:12.033.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.063 (0.074) seconds
+Test Suite 'TranscriptTests' started at 2026-12-22 20:59:12.034.
+Test Case '-[AuxTests.TranscriptTests testBackToBackReads]' started.
+Test Case '-[AuxTests.TranscriptTests testBackToBackReads]' passed (0.010 seconds).
+Test Case '-[AuxTests.TranscriptTests testOrdinaryTalkIsNotAnAd]' started.
+Test Case '-[AuxTests.TranscriptTests testOrdinaryTalkIsNotAnAd]' passed (0.004 seconds).
+Test Case '-[AuxTests.TranscriptTests testSearchCrossesLines]' started.
+Test Case '-[AuxTests.TranscriptTests testSearchCrossesLines]' passed (0.007 seconds).
+Test Case '-[AuxTests.TranscriptTests testSeriesFromTitles]' started.
+Test Case '-[AuxTests.TranscriptTests testSeriesFromTitles]' passed (0.002 seconds).
+Test Case '-[AuxTests.TranscriptTests testTranscriptMustMatchTheAudio]' started.
+Test Case '-[AuxTests.TranscriptTests testTranscriptMustMatchTheAudio]' passed (0.002 seconds).
+Test Suite 'TranscriptTests' passed at 2026-12-22 20:59:12.065.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.024 (0.031) seconds
+Test Suite 'AuxTests.xctest' passed at 2026-12-22 20:59:12.065.
+	 Executed 41 tests, with 0 failures (0 unexpected) in 27.821 (27.885) seconds
+Test Suite 'All tests' passed at 2026-12-22 20:59:12.066.
+	 Executed 41 tests, with 0 failures (0 unexpected) in 27.821 (27.887) seconds
+2026-12-22 20:59:13.160 xcodebuild[11657:41362] [MT] IDETestOperationsObserverDebug: 54.496 elapsed -- Testing started completed.
+2026-12-22 20:59:13.160 xcodebuild[11657:41362] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-22 20:59:13.160 xcodebuild[11657:41362] [MT] IDETestOperationsObserverDebug: 54.496 sec, +54.495 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Aux/Aux/dd/Logs/Test/Test-Aux-2026.12.22_20-58-17-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
