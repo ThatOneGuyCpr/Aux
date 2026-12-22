@@ -71,7 +71,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p out && for f in shots/*.png; do sips -Z 1500 -s format jpeg -s formatOptions 80 "$f" --out "out/$(basename "${f%.png}").jpg" >/dev/null; done
-          cp *.log out/ 2>/dev/null || true
+          cp *.log shots/*.txt out/ 2>/dev/null || true
           cd out && git init -q -b shots && git add -A
           git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -qm "Screens from ${{ github.ref_name }} ${{ github.sha }}"
           git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "shots:shots-${{ github.ref_name }}"
