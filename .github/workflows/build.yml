@@ -28,7 +28,7 @@ jobs:
           echo "::notice title=Version::$V"
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: bash Scripts/install-xcodegen.sh
 
       - name: Generate Xcode project
         run: xcodegen generate
