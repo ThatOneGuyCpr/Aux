@@ -5,10 +5,19 @@ on:
   push:
     branches: [dev]
 
+concurrency:
+  group: test
+  cancel-in-progress: true
+
 jobs:
   test:
-    runs-on: macos-26
-    timeout-minutes: 45
+    # GitHub is short on Macs, so ask both kinds and take whichever comes.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
@@ -46,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results
+          name: results-${{ matrix.os }}
           path: |
             shots
             *.log
