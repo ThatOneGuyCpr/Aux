@@ -56,10 +56,11 @@ final class WidgetFeed {
         snapshot.isPlaying = engine.isPlaying
         snapshot.rate = Double(engine.rate)
         let calendar = Calendar.current
-        let days = ListeningStats.shared.data.days
+        let all = ListeningStats.shared.everywhere
+        let days = all.days
         snapshot.week = (-6...0).compactMap { calendar.date(byAdding: .day, value: $0, to: calendar.startOfDay(for: .now)) }
             .map { WidgetSnapshot.Day(date: $0, seconds: days[ListeningStats.dayKey($0)]?.seconds ?? 0) }
-        let week = StatsSummary(ListeningStats.shared.data, period: .week)
+        let week = StatsSummary(all, period: .week)
         snapshot.weekSaved = week.saved
         snapshot.weekFinished = week.finished
 

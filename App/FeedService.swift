@@ -405,6 +405,7 @@ enum FeedService {
             if diff.updates.count > 100 { await Task.yield() }
         }
 
+        Notifier.shared.arrived(arrivals)
         if podcast.autoQueue > 0 { queue(arrivals, toTop: podcast.autoQueue == 2, context: context) }
         if podcast.episodeCount != diff.count { podcast.episodeCount = diff.count }
         if let latest = diff.latest, podcast.latestEpisodeDate != latest { podcast.latestEpisodeDate = latest }

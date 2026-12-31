@@ -125,6 +125,8 @@ struct LibraryBackup: Codable, Sendable {
         var author: String?
         var artworkURL: String?
         var category: String?
+        // Added in 1.0.
+        var notify: Int?
     }
 
     struct PlaylistBackup: Codable, Sendable {
@@ -259,15 +261,7 @@ final class LibraryTransfer {
         let kept = podcasts.filter { !$0.isAudiobook && ($0.isSubscribed || neededFeeds.contains($0.feedURL) || $0.rating != 0) }
         let shows = kept
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-            .map { LibraryBackup.Show(feedURL: $0.feedURL, title: $0.title, subscribed: $0.isSubscribed, subscribedAt: $0.subscribedAt,
-                                      customSpeed: $0.customSpeed, skipIntro: $0.skipIntro, skipOutro: $0.skipOutro,
-                                      oldestFirst: $0.oldestFirst, hidePlayed: $0.hidePlayed,
-                                      customTitle: $0.customTitle, customTintHex: $0.customTintHex, sortIndex: $0.sortIndex,
-                                      rating: $0.rating, autoDownload: $0.autoDownload, archiveOverride: $0.archiveOverride,
-                                      archivePlayedDays: $0.archivePlayedDays, archiveUnplayedDays: $0.archiveUnplayedDays,
-                                      keepLatest: $0.keepLatest, effectsOverride: $0.effectsOverride,
-                                      trimLevel: $0.trimLevel, volumeBoost: $0.volumeBoost, adMode: $0.adMode,
-                                      autoQueue: $0.autoQueue, author: $0.author, artworkURL: $0.artworkURL, category: $0.category) }
+            .map(LibraryBackup.Show.init)
         let states = touched.filter { !$0.isBook }.map {
             LibraryBackup.EpisodeState(feedURL: $0.feedURL, guid: $0.guid, position: $0.position, isPlayed: $0.isPlayed,
                                        isNew: $0.isNew, lastPlayedAt: $0.lastPlayedAt, queueOrder: $0.queueOrder,
@@ -531,26 +525,7 @@ final class LibraryTransfer {
         }
         for show in backup.shows {
             guard let podcast = FeedService.existing(show.feedURL, in: context) else { continue }
-            if let date = show.subscribedAt { podcast.subscribedAt = date }
-            if let speed = show.customSpeed { podcast.customSpeed = speed }
-            if let intro = show.skipIntro { podcast.skipIntro = intro }
-            if let outro = show.skipOutro { podcast.skipOutro = outro }
-            if let oldest = show.oldestFirst { podcast.oldestFirst = oldest }
-            if let hide = show.hidePlayed { podcast.hidePlayed = hide }
-            if let title = show.customTitle { podcast.customTitle = title }
-            if let tint = show.customTintHex { podcast.customTintHex = tint }
-            if let index = show.sortIndex { podcast.sortIndex = index }
-            if let rating = show.rating { podcast.rating = rating }
-            if let auto = show.autoDownload { podcast.autoDownload = auto }
-            if let override = show.archiveOverride { podcast.archiveOverride = override }
-            if let days = show.archivePlayedDays { podcast.archivePlayedDays = days }
-            if let days = show.archiveUnplayedDays { podcast.archiveUnplayedDays = days }
-            if let keep = show.keepLatest { podcast.keepLatest = keep }
-            if let own = show.effectsOverride { podcast.effectsOverride = own }
-            if let trim = show.trimLevel { podcast.trimLevel = trim }
-            if let boost = show.volumeBoost { podcast.volumeBoost = boost }
-            if let ads = show.adMode { podcast.adMode = ads }
-            if let queue = show.autoQueue { podcast.autoQueue = queue }
+            show.write(to: podcast, following: false)
             if podcast.customArtworkFile == nil, let picture = backup.artwork?[show.feedURL] {
                 podcast.customArtworkFile = BackupPicture.save(picture)
             }
@@ -606,7 +581,7 @@ final class LibraryTransfer {
     }
 
     /// Puts back an episode its show no longer lists.
-    private static func revive(_ state: LibraryBackup.EpisodeState, in podcast: Podcast, context: ModelContext) -> Episode? {
+    static func revive(_ state: LibraryBackup.EpisodeState, in podcast: Podcast, context: ModelContext) -> Episode? {
         guard let title = state.title, let audio = state.audioURL, !audio.isEmpty else { return nil }
         let episode = Episode(key: state.key)
         context.insert(episode)
@@ -644,6 +619,53 @@ final class LibraryTransfer {
             episode.isArchived = true
             episode.archivedAt = .now
         }
+    }
+}
+
+extension LibraryBackup.Show {
+    init(_ show: Podcast) {
+        self.init(feedURL: show.feedURL, title: show.title, subscribed: show.isSubscribed, subscribedAt: show.subscribedAt,
+                  customSpeed: show.customSpeed, skipIntro: show.skipIntro, skipOutro: show.skipOutro,
+                  oldestFirst: show.oldestFirst, hidePlayed: show.hidePlayed,
+                  customTitle: show.customTitle, customTintHex: show.customTintHex, sortIndex: show.sortIndex,
+                  rating: show.rating, autoDownload: show.autoDownload, archiveOverride: show.archiveOverride,
+                  archivePlayedDays: show.archivePlayedDays, archiveUnplayedDays: show.archiveUnplayedDays,
+                  keepLatest: show.keepLatest, effectsOverride: show.effectsOverride,
+                  trimLevel: show.trimLevel, volumeBoost: show.volumeBoost, adMode: show.adMode,
+                  autoQueue: show.autoQueue, author: show.author, artworkURL: show.artworkURL, category: show.category, notify: show.notify)
+    }
+
+    /// Puts these settings on a show. A backup only adds; syncing (`following`) also takes away, so turning off a
+    /// show's own speed on one device turns it off on the rest.
+    func write(to show: Podcast, following: Bool = true) {
+        if following {
+            show.isSubscribed = subscribed
+            show.customSpeed = customSpeed
+            show.customTitle = customTitle
+            show.customTintHex = customTintHex
+        } else {
+            if let customSpeed { show.customSpeed = customSpeed }
+            if let customTitle { show.customTitle = customTitle }
+            if let customTintHex { show.customTintHex = customTintHex }
+        }
+        if let subscribedAt { show.subscribedAt = subscribedAt }
+        if let skipIntro { show.skipIntro = skipIntro }
+        if let skipOutro { show.skipOutro = skipOutro }
+        if let oldestFirst { show.oldestFirst = oldestFirst }
+        if let hidePlayed { show.hidePlayed = hidePlayed }
+        if let sortIndex { show.sortIndex = sortIndex }
+        if let rating { show.rating = rating }
+        if let autoDownload { show.autoDownload = autoDownload }
+        if let archiveOverride { show.archiveOverride = archiveOverride }
+        if let archivePlayedDays { show.archivePlayedDays = archivePlayedDays }
+        if let archiveUnplayedDays { show.archiveUnplayedDays = archiveUnplayedDays }
+        if let keepLatest { show.keepLatest = keepLatest }
+        if let effectsOverride { show.effectsOverride = effectsOverride }
+        if let trimLevel { show.trimLevel = trimLevel }
+        if let volumeBoost { show.volumeBoost = volumeBoost }
+        if let adMode { show.adMode = adMode }
+        if let autoQueue { show.autoQueue = autoQueue }
+        if let notify { show.notify = notify }
     }
 }
 

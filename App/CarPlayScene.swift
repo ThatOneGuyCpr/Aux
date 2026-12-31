@@ -80,7 +80,7 @@ final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CPInterfa
     private var refresh: Task<Void, Never>?
     private var running = false
 
-    private lazy var shows = list("Shows", icon: "square.stack.fill", empty: "Follow shows on your iPhone and they appear here.")
+    private lazy var shows = list("Shows", icon: "square.stack.fill", empty: "Follow shows on your iPhone and they appear here.", siri: true)
     private lazy var new = list("New", icon: "clock.fill", empty: "You're caught up.")
     private lazy var upNext = list("Up Next", icon: "list.bullet", empty: "Up Next is empty.")
     private lazy var books = list("Books", icon: "books.vertical.fill", empty: "Add audiobooks on your iPhone.")
@@ -91,8 +91,10 @@ final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CPInterfa
         self.context = context
     }
 
-    private func list(_ title: String, icon: String, empty: String) -> CPListTemplate {
-        let template = CPListTemplate(title: title, sections: [])
+    private func list(_ title: String, icon: String, empty: String, siri: Bool = false) -> CPListTemplate {
+        // "Ask Siri" at the top of Shows, for playing something without scrolling.
+        let assistant = siri ? CPAssistantCellConfiguration(position: .top, visibility: .always, assistantAction: .playMedia) : nil
+        let template = CPListTemplate(title: title, sections: [], assistantCellConfiguration: assistant)
         template.tabTitle = title
         template.tabImage = UIImage(systemName: icon)
         template.emptyViewTitleVariants = [empty]

@@ -28,6 +28,10 @@ targets:
       path: App/Aux.entitlements
       properties:
         com.apple.developer.carplay-audio: true
+        com.apple.developer.siri: true
+        aps-environment: development
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.auxpod.app]
         com.apple.security.application-groups: [group.com.auxpod.app]
     info:
       path: App/Info.plist
@@ -39,7 +43,12 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIUserInterfaceStyle: Dark
         # Keeps audio running when the phone locks or the app is backgrounded.
-        UIBackgroundModes: [audio]
+        # fetch looks for new episodes now and then; remote-notification is iCloud saying another device changed something.
+        UIBackgroundModes: [audio, fetch, remote-notification]
+        BGTaskSchedulerPermittedIdentifiers: [com.auxpod.app.refresh]
+        NSSiriUsageDescription: Ask Siri to play your shows, playlists and audiobooks.
+        INIntentsSupported: [INPlayMediaIntent]
+        INSupportedMediaCategories: [INMediaCategoryPodcasts, INMediaCategoryAudiobooks]
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
         # CarPlay gets its own scene.

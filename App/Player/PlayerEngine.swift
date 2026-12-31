@@ -244,6 +244,7 @@ final class PlayerEngine {
         restoreVolume()
         savePosition()
         updateNowPlaying()
+        CloudSync.shared.changed()
     }
 
     func skip(by seconds: Double) {

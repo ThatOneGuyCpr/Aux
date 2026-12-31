@@ -18,10 +18,12 @@ enum AuxCore {
         self.downloads = downloads
     }
 
-    /// Plays a set of episodes in order, the way tapping a playlist does.
+    /// Plays a set of episodes in order, ahead of whatever is in Up Next. There's no asking "replace or add?" by voice or
+    /// while driving, so nothing gets thrown away.
     static func play(_ episodes: [Episode]) {
-        guard !episodes.isEmpty else { return }
-        engine.playAll(episodes, replacingQueue: true)
+        guard let first = episodes.first else { return }
+        for episode in episodes.dropFirst().reversed() { engine.playNext(episode) }
+        engine.play(first)
     }
 
     /// What "play this show" means: the one you're partway through, else the next one for its order.

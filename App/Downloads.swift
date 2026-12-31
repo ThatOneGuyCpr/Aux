@@ -75,10 +75,19 @@ final class DownloadManager {
     /// The app's one download manager, for library upkeep after a refresh.
     static weak var current: DownloadManager?
 
-    init(context: ModelContext, defaults: UserDefaults = .standard) {
+    static let sessionID = "com.auxpod.app.downloads"
+    /// Cancelled ones, so a file that lands in the same moment isn't kept.
+    @ObservationIgnored private var cancelled: Set<String> = []
+
+    /// `background` hands downloads to iOS, which carries on with them after Aux is closed.
+    init(context: ModelContext, defaults: UserDefaults = .standard, background: Bool = false) {
         self.context = context
         self.defaults = defaults
-        let configuration = URLSessionConfiguration.default
+        let configuration = background ? URLSessionConfiguration.background(withIdentifier: Self.sessionID) : .default
+        if background {
+            configuration.sessionSendsLaunchEvents = true
+            configuration.isDiscretionary = false
+        }
         configuration.waitsForConnectivity = true
         configuration.timeoutIntervalForRequest = 60
         configuration.httpMaximumConnectionsPerHost = Self.atOnce
@@ -93,6 +102,12 @@ final class DownloadManager {
         }
         relay.onFinish = { [weak self] key, result in
             Task { @MainActor in self?.finished(key, result) }
+        }
+        relay.onAllDone = {
+            Task { @MainActor in
+                AuxDelegate.finishedBackgroundDownloads?()
+                AuxDelegate.finishedBackgroundDownloads = nil
+            }
         }
         Self.current = self
         NetworkStatus.shared.onChange { [weak self] in
@@ -143,6 +158,7 @@ final class DownloadManager {
     func cancel(_ episode: Episode) { cancel(key: episode.key) }
 
     func cancel(key: String) {
+        cancelled.insert(key)
         tasks[key]?.cancel()
         tasks[key] = nil
         ResumeFiles.delete(key)
@@ -151,8 +167,24 @@ final class DownloadManager {
         pump()
     }
 
+    /// Picks up downloads iOS has been running since before Aux opened.
+    func adoptRunning() async {
+        for task in await session.allTasks {
+            guard let task = task as? URLSessionDownloadTask, let (key, _) = DownloadRelay.parts(task), tasks[key] == nil,
+                  let episode = AuxLibrary.episode(key, in: context), episode.localFileName == nil, let url = URL(string: episode.audioURL) else {
+                continue
+            }
+            let item = items[key] ?? DownloadItem(episode: episode, url: url, wifiOnly: false)
+            item.phase = .running
+            items[key] = item
+            if !order.contains(key) { order.append(key) }
+            tasks[key] = task
+        }
+    }
+
     /// Starts again whatever was unfinished when Aux last closed.
-    func resumePending() {
+    func resumePending() async {
+        await adoptRunning()
         let keys = defaults.stringArray(forKey: Self.pendingKey) ?? []
         guard !keys.isEmpty else { return }
         let found = (try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate { keys.contains($0.key) }))) ?? []
@@ -196,6 +228,9 @@ final class DownloadManager {
         }
         let ext = item.url.pathExtension.isEmpty || item.url.pathExtension.count > 4 ? "mp3" : item.url.pathExtension.lowercased()
         let name = UUID().uuidString + "." + ext
+        // The task carries its own label, for when iOS finishes it in a later launch.
+        task.taskDescription = item.key + "\n" + name
+        cancelled.remove(item.key)
         relay.add(task, key: item.key, destination: DownloadPaths.directory.appendingPathComponent(name))
         tasks[item.key] = task
         item.phase = .running
@@ -204,9 +239,16 @@ final class DownloadManager {
 
     private func finished(_ key: String, _ result: DownloadRelay.Outcome) {
         guard tasks[key] != nil, let item = items[key] else {
-            // Cancelled in the last moment: don't leave the file lying around.
-            if case .saved(let name) = result {
-                try? FileManager.default.removeItem(at: DownloadPaths.directory.appendingPathComponent(name))
+            guard case .saved(let name) = result else { return }
+            let file = DownloadPaths.directory.appendingPathComponent(name)
+            // Finished while Aux was closed: iOS started it back up to hand this over.
+            if !cancelled.contains(key), let episode = AuxLibrary.episode(key, in: context), episode.localFileName == nil {
+                episode.localFileName = name
+                try? context.save()
+                Notifier.shared.downloaded(episode)
+            } else {
+                // Cancelled in the last moment: don't leave the file lying around.
+                try? FileManager.default.removeItem(at: file)
             }
             return
         }
@@ -218,6 +260,7 @@ final class DownloadManager {
             if let episode = try? context.fetch(descriptor).first, episode.localFileName == nil {
                 episode.localFileName = name
                 try? context.save()
+                Notifier.shared.downloaded(episode)
                 Transcriber.shared.scheduleAutomatic()
             } else {
                 try? FileManager.default.removeItem(at: DownloadPaths.directory.appendingPathComponent(name))
@@ -289,6 +332,7 @@ final class DownloadManager {
     }
 
     func removeAll() {
+        cancelled.formUnion(order)
         for key in order { tasks[key]?.cancel() }
         tasks = [:]
         items = [:]
@@ -358,8 +402,23 @@ final class DownloadRelay: NSObject, URLSessionDownloadDelegate, @unchecked Send
 
     var onProgress: (@Sendable (String, Double) -> Void)?
     var onFinish: (@Sendable (String, Outcome) -> Void)?
+    var onAllDone: (@Sendable () -> Void)?
     private let lock = NSLock()
     private var entries: [Int: Entry] = [:]
+
+    /// Which episode a task is for and the file it's going to, from its label.
+    static func parts(_ task: URLSessionTask) -> (key: String, name: String)? {
+        guard let label = task.taskDescription, let split = label.lastIndex(of: "\n") else { return nil }
+        return (String(label[..<split]), String(label[label.index(after: split)...]))
+    }
+
+    /// Call with the lock held. Tasks from an earlier launch are recognized by their label.
+    private func know(_ task: URLSessionTask) {
+        guard entries[task.taskIdentifier] == nil, let (key, name) = Self.parts(task) else { return }
+        entries[task.taskIdentifier] = Entry(key: key, destination: DownloadPaths.directory.appendingPathComponent(name))
+    }
+
+    func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) { onAllDone?() }
 
     func add(_ task: URLSessionTask, key: String, destination: URL) {
         lock.lock()
@@ -372,6 +431,7 @@ final class DownloadRelay: NSObject, URLSessionDownloadDelegate, @unchecked Send
         guard totalBytesExpectedToWrite > 0 else { return }
         let fraction = min(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite), 1)
         lock.lock()
+        know(downloadTask)
         // Progress arrives many times a second. Only pass on steps big enough to see.
         guard var entry = entries[downloadTask.taskIdentifier], abs(fraction - entry.shown) >= 0.02 || fraction >= 1 else {
             lock.unlock()
@@ -385,6 +445,7 @@ final class DownloadRelay: NSObject, URLSessionDownloadDelegate, @unchecked Send
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         lock.lock()
+        know(downloadTask)
         let destination = entries[downloadTask.taskIdentifier]?.destination
         lock.unlock()
         guard let destination else { return }
@@ -414,6 +475,7 @@ final class DownloadRelay: NSObject, URLSessionDownloadDelegate, @unchecked Send
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         lock.lock()
+        know(task)
         let entry = entries.removeValue(forKey: task.taskIdentifier)
         lock.unlock()
         guard let entry else { return }

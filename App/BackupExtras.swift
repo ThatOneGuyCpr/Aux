@@ -9,6 +9,7 @@ enum SettingsBackup {
     private static let skipped: Set<String> = [
         "auxAutoBackupFolder", "auxLastAutoBackup", "auxCategoryArt", "auxLastRefreshAll", "auxFeedBackfillVersion",
         "auxNotesBackfilled", "auxFollowedLiked", "aux.speechAuthAsked", "aux.pendingDownloads", "aux.crashedLastTime", "aux.pausedAt",
+        "auxSyncOn", "auxSyncDeviceID",
     ]
 
     static func export(from defaults: UserDefaults = .standard) -> Data? {
@@ -75,7 +76,6 @@ struct BookState: Codable, Sendable {
     }
 }
 
-@MainActor
 enum BookMemory {
     private static var url: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("waitingbooks.json")
@@ -135,7 +135,7 @@ enum BookMemory {
     }
 
     /// Puts progress and notes back on books already here, and keeps the rest until their audio is added.
-    static func restore(_ saved: [BookState], covers: [String: Data] = [:], context: ModelContext) -> (restored: Int, waiting: Int) {
+    @MainActor static func restore(_ saved: [BookState], covers: [String: Data] = [:], context: ModelContext) -> (restored: Int, waiting: Int) {
         let books = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { $0.isAudiobook }))) ?? []
         var left: [BookState] = []
         let states = saved.map { state in
@@ -156,7 +156,7 @@ enum BookMemory {
     }
 
     /// Called when a book is added: picks up where a backup left off, if this is one of the books it remembers.
-    static func claim(_ book: Podcast, context: ModelContext) {
+    @MainActor static func claim(_ book: Podcast, context: ModelContext) {
         guard let episode = book.episodes.first else { return }
         var states = waiting()
         guard let index = states.firstIndex(where: {
@@ -167,7 +167,7 @@ enum BookMemory {
         save(states)
     }
 
-    private static func apply(_ state: BookState, to book: Podcast, context: ModelContext) {
+    @MainActor private static func apply(_ state: BookState, to book: Podcast, context: ModelContext) {
         guard let episode = book.episodes.first else { return }
         if book.author.isEmpty { book.author = state.author }
         if book.narrator.isEmpty { book.narrator = state.narrator }

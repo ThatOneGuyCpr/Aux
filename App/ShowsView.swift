@@ -426,6 +426,16 @@ struct SettingsView: View {
                         Label("Library", systemImage: "square.stack")
                     }
                     NavigationLink {
+                        SyncSettingsView()
+                    } label: {
+                        Label("iCloud Sync", systemImage: "arrow.trianglehead.2.clockwise.rotate.90.icloud")
+                    }
+                    NavigationLink {
+                        NotificationSettingsView()
+                    } label: {
+                        Label("Notifications", systemImage: "bell.badge")
+                    }
+                    NavigationLink {
                         ForYouSettingsView()
                     } label: {
                         Label("For You", systemImage: "sparkles")
@@ -534,7 +544,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Refresh")
                 } footer: {
-                    Text("New episodes load when you open Aux. Background refresh and notifications aren't available to apps running in LiveContainer.")
+                    Text("New episodes load when you open Aux, and in the background a few times a day.")
                 }
 
                 Section("Downloads") {

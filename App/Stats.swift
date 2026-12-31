@@ -20,6 +20,22 @@ struct DayStats: Codable, Sendable {
     var hours: [Double] = Array(repeating: 0, count: 24)
     /// Filled in from episodes finished before stats existed.
     var estimated = false
+
+    /// The same day on two devices. Guesses don't add up: two devices guess from the same finished episodes.
+    func adding(_ other: DayStats) -> DayStats {
+        if estimated != other.estimated { return estimated ? other : self }
+        if estimated { return seconds >= other.seconds ? self : other }
+        var sum = self
+        sum.seconds += other.seconds
+        sum.content += other.content
+        sum.finished += other.finished
+        sum.savedSpeed += other.savedSpeed
+        sum.savedSilence += other.savedSilence
+        sum.savedAds += other.savedAds
+        sum.shows.merge(other.shows, uniquingKeysWith: +)
+        if hours.count == 24, other.hours.count == 24 { sum.hours = zip(hours, other.hours).map(+) }
+        return sum
+    }
 }
 
 struct StatsData: Codable, Sendable {
@@ -35,6 +51,30 @@ final class ListeningStats {
     static let shared = ListeningStats()
 
     private(set) var data = StatsData()
+    /// Listening on your other devices, by device. Kept apart so this device only ever reports its own.
+    private(set) var elsewhere: [String: StatsData] = [:]
+
+    /// Every device together.
+    var everywhere: StatsData {
+        guard !elsewhere.isEmpty else { return data }
+        var all = data
+        for other in elsewhere.values {
+            for (key, day) in other.days { all.days[key] = all.days[key].map { $0.adding(day) } ?? day }
+            all.titles.merge(other.titles) { mine, _ in mine }
+        }
+        return all
+    }
+
+    nonisolated private static var elsewhereURL: URL { fileURL.deletingLastPathComponent().appendingPathComponent("stats-elsewhere.json") }
+
+    func receive(_ days: [String: DayStats], titles: [String: String], from device: String) {
+        guard device != SyncDevice.id else { return }
+        elsewhere[device] = StatsData(days: days, titles: titles, seeded: true)
+        let snapshot = elsewhere
+        Task.detached(priority: .utility) {
+            if let encoded = try? JSONEncoder().encode(snapshot) { try? encoded.write(to: Self.elsewhereURL, options: .atomic) }
+        }
+    }
     @ObservationIgnored private var lastSave = Date()
     @ObservationIgnored private var dirty = false
 
@@ -56,6 +96,9 @@ final class ListeningStats {
     private init() {
         if let raw = try? Data(contentsOf: Self.fileURL), let decoded = try? JSONDecoder().decode(StatsData.self, from: raw) {
             data = decoded
+        }
+        if let raw = try? Data(contentsOf: Self.elsewhereURL), let decoded = try? JSONDecoder().decode([String: StatsData].self, from: raw) {
+            elsewhere = decoded
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { ListeningStats.shared.save() }
@@ -317,12 +360,12 @@ struct StatsView: View {
     @State private var confirmReset = false
     private var stats: ListeningStats { .shared }
 
-    private var summary: StatsSummary { StatsSummary(stats.data, period: period) }
+    private var summary: StatsSummary { StatsSummary(stats.everywhere, period: period) }
 
     private struct RecapYear: Identifiable { let id: Int }
 
     /// Last year's recap stays for January, when people look back, and for as long as this year has nothing to show.
-    private var recapYears: [Int] { StatsSummary.recapYears(stats.data) }
+    private var recapYears: [Int] { StatsSummary.recapYears(stats.everywhere) }
 
     var body: some View {
         let summary = self.summary
@@ -389,7 +432,7 @@ struct StatsView: View {
                                 .frame(width: 18)
                             ArtworkView(url: podcast?.displayArtwork, cornerRadius: 6).frame(width: 40, height: 40)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(podcast?.displayTitle ?? stats.data.titles[entry.feedURL] ?? "Removed show")
+                                Text(podcast?.displayTitle ?? stats.everywhere.titles[entry.feedURL] ?? "Removed show")
                                     .font(.subheadline.weight(.semibold)).lineLimit(1)
                                 GeometryReader { geo in
                                     Capsule().fill(Color.accentColor.opacity(0.8))
@@ -485,11 +528,11 @@ struct RecapView: View {
     @State private var page = 0
     @State private var shareImage: Image?
 
-    private var summary: StatsSummary { StatsSummary(ListeningStats.shared.data, period: .year, year: year) }
+    private var summary: StatsSummary { StatsSummary(ListeningStats.shared.everywhere, period: .year, year: year) }
 
     private func podcast(_ feedURL: String) -> Podcast? { podcasts.first { $0.feedURL == feedURL } }
     private func title(_ feedURL: String) -> String {
-        podcast(feedURL)?.displayTitle ?? ListeningStats.shared.data.titles[feedURL] ?? "A show you removed"
+        podcast(feedURL)?.displayTitle ?? ListeningStats.shared.everywhere.titles[feedURL] ?? "A show you removed"
     }
 
     var body: some View {

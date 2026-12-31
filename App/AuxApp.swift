@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct AuxApp: App {
+    @UIApplicationDelegateAdaptor(AuxDelegate.self) private var delegate
     let container: ModelContainer
     @State private var engine: PlayerEngine
     @State private var downloads: DownloadManager
@@ -12,6 +13,7 @@ struct AuxApp: App {
     init() {
         URLCache.shared = URLCache(memoryCapacity: 32_000_000, diskCapacity: 300_000_000)
         NetworkStatus.shared.start()
+        Notifier.shared.start()
         let container: ModelContainer
         do {
             #if DEBUG
@@ -35,7 +37,11 @@ struct AuxApp: App {
         }
         AdMode.migrate()
         let engine = PlayerEngine(context: context)
-        let downloads = DownloadManager(context: context)
+        #if DEBUG
+        let downloads = DownloadManager(context: context, background: !RunMode.usesDemoLibrary)
+        #else
+        let downloads = DownloadManager(context: context, background: true)
+        #endif
         downloads.sweepOrphans()
         _downloads = State(initialValue: downloads)
         _engine = State(initialValue: engine)
@@ -57,6 +63,7 @@ struct AuxApp: App {
                 .environment(transfer)
         }
         .modelContainer(container)
+        .backgroundTask(.appRefresh(BackgroundWork.refreshID)) { await BackgroundWork.refresh() }
     }
 
     @ViewBuilder private var root: some View {
@@ -215,7 +222,8 @@ struct RootView: View {
             await FeedService.refreshIfStale(context: context)
             // Give the network monitor a moment to report Wi-Fi before auto-downloads check it.
             try? await Task.sleep(for: .seconds(1))
-            downloads.resumePending()
+            await downloads.resumePending()
+            CloudSync.shared.startIfOn()
             Library.maintain(context: context, downloads: downloads, playingKey: engine.current?.key)
             transfer.autoBackupIfDue(context: context, rate: engine.globalRate)
             await ListeningStats.shared.seedIfNeeded(container: context.container)
@@ -236,6 +244,9 @@ struct RootView: View {
             case .background:
                 engine.appDidEnterBackground()
                 ListeningStats.shared.save()
+                BackgroundWork.schedule()
+                CloudSync.shared.changed(soon: true)
+                Notifier.shared.scheduleGoals()
             default:
                 break
             }

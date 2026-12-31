@@ -158,7 +158,7 @@ final class DownloadTests: XCTestCase {
         defaults.set([one.key], forKey: DownloadManager.pendingKey)
         try? container.mainContext.save()
         // Picked up as an automatic download, so it only runs on Wi-Fi; the simulator counts as that.
-        downloads.resumePending()
+        await downloads.resumePending()
         XCTAssertNotNil(downloads.item(one))
         downloads.cancel(one)
         XCTAssertNil(downloads.item(one))

@@ -66,6 +66,8 @@ final class Podcast {
     var feedHash: String = ""
     /// Where new episodes go in Up Next on their own: 0 nowhere, 1 the bottom, 2 the top.
     var autoQueue: Int = 0
+    /// New episode notifications: 1 on, 0 off, -1 whatever Settings says.
+    var notify: Int = -1
 
     @Relationship(deleteRule: .cascade, inverse: \Episode.podcast)
     var episodes: [Episode] = []
