@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.14.0
+
+A second bug pass, and a full check of moving your library to a new install, ahead of 1.0.
+
+Playback
+
+- Pausing in the last 20 seconds of an episode keeps your place. It used to mark the episode played and start over when you pressed play. Moving on to something else in those last seconds still counts as finishing it
+- A stream that died no longer gets opened twice when you press play while Aux is already retrying
+- The "Skipped an ad" note stays up its full ten seconds when two ads are skipped close together
+
+Stats
+
+- Your 2026 Recap stays available through January. It would have disappeared at midnight on New Year's Eve
+- The Week chart shows seven days. Tuesday and Thursday were sharing a bar, and so were Saturday and Sunday. The Year chart had the same problem with months
+
+Backups
+
+- Backups now carry your own show artwork and book covers, stretches you marked Not an Ad, quotes in audiobooks, playlist details and which episodes were downloaded
+- Episodes a show has since dropped from its feed come back too, with your progress, stars and place in Up Next
+- A show whose feed is down during a restore is kept with your progress, and tried again later
+- Podcast downloads come down again after a restore, following your Wi-Fi setting
+- Backing up happens in the background, so a slow iCloud Drive can't freeze the app
+- Tested by moving a 60-show, 7,200-episode library to a fresh install
+
+Ads and transcripts
+
+- Ads in the last few minutes of an episode are found when inserted ads have made it longer than the feed says
+- A "page not found" from a show's server is no longer shown as its transcript
+- Search shows every match in transcripts that have no times
+
+Everything else
+
+- For You keeps its picks when you open it with no connection
+- A failed search no longer leaves the last search's results on screen
+- Archiving an episode stops its download if one is running, and undoing an archive puts everything back
+- Some symbols in show notes could change between launches, which made every episode look edited
+- A listening goal whose date has passed says so
+- Photos picked as show artwork take up far less space
+- Diagnostics no longer reports iOS putting the app to sleep as a freeze, and keeps the reason for a crash
+- Behind the scenes: the player is split into focused files, and new tests tap through the app on every change
+
 ## 0.13.0
 
 Speeds, quotes and better downloads.

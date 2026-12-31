@@ -35,9 +35,29 @@ final class TapThroughTests: XCTestCase {
         find(element, what, line: line)
         // Give an animation that's still running a moment.
         let end = Date().addingTimeInterval(10)
-        while !element.isHittable, Date() < end { usleep(200_000) }
+        while !onScreen(element), Date() < end { usleep(200_000) }
+        XCTAssertTrue(onScreen(element), "\(what) should be on screen", line: line)
         element.tap()
     }
+
+    /// `isHittable` fails the test outright for something scrolled out of view, so go by where it is.
+    private func onScreen(_ element: XCUIElement) -> Bool {
+        guard element.exists else { return false }
+        let frame = element.frame
+        return !frame.isEmpty && app.windows.firstMatch.frame.contains(CGPoint(x: frame.midX, y: frame.midY))
+    }
+
+    /// Slides the row of filters along until one shows.
+    private func slideFilters(to element: XCUIElement) {
+        for _ in 0..<6 where !onScreen(element) {
+            let row = button("New").firstMatch.frame.midY
+            let y = row > 0 && row < 300 ? row : 181
+            let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 320, dy: y))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: y)))
+        }
+    }
+
+    private func anything(_ name: String) -> XCUIElement { app.descendants(matching: .any)[name].firstMatch }
 
     private func button(_ name: String) -> XCUIElement { app.buttons[name].firstMatch }
     private func text(_ name: String) -> XCUIElement { app.staticTexts[name].firstMatch }
@@ -45,8 +65,9 @@ final class TapThroughTests: XCTestCase {
     /// Scrolls a list until something shows up.
     private func scrollTo(_ element: XCUIElement, _ what: String, tries: Int = 8, line: UInt = #line) {
         var left = tries
-        while !(element.exists && element.isHittable), left > 0 {
-            app.swipeUp()
+        // Low enough to be under the mini player doesn't count.
+        while !(onScreen(element) && element.frame.midY < app.windows.firstMatch.frame.height * 0.72), left > 0 {
+            app.swipeUp(velocity: .slow)
             left -= 1
         }
         XCTAssertTrue(element.exists, "Should be able to scroll to \(what)", line: line)
@@ -89,7 +110,7 @@ final class TapThroughTests: XCTestCase {
         app.swipeDown(velocity: .fast)
         tap(button("Transcript"), "the transcript button")
         find(app.navigationBars["Transcript"].firstMatch, "the transcript")
-        find(text("How quiet?"), "what was said")
+        find(anything("Anyway, back to the show."), "what was said")
         tap(button("Done"), "Done")
         tap(button("Up Next"), "the Up Next button")
         find(app.navigationBars["Up Next"].firstMatch, "Up Next")
@@ -113,20 +134,22 @@ final class TapThroughTests: XCTestCase {
         open("show")
         tap(button("More options"), "the menu")
         tap(button("Select Episodes"), "Select Episodes")
+        scrollTo(button("Special Session, Explained"), "an episode")
         tap(button("Special Session, Explained"), "an episode")
-        tap(button("Five Races to Watch"), "another episode")
+        tap(button("The Water Bill Nobody Read"), "another episode")
         find(text("2 selected"), "a count of two")
         tap(button("Archive"), "Archive")
         find(text("Archived 2 episodes"), "the note")
-        XCTAssertFalse(text("Five Races to Watch").exists)
+        XCTAssertFalse(text("The Water Bill Nobody Read").exists)
         tap(button("Undo"), "Undo")
-        find(text("Five Races to Watch"), "the episodes back")
+        find(text("The Water Bill Nobody Read"), "the episodes back")
     }
 
     func testMakeAPlaylist() {
         open("new")
         let plus = button("New playlist")
-        for _ in 0..<4 where !(plus.exists && plus.isHittable) { button("Unplayed").swipeLeft() }
+        find(plus, "the filters")
+        slideFilters(to: plus)
         tap(plus, "New Playlist")
         let name = app.textFields.firstMatch
         tap(name, "the name")
@@ -172,8 +195,10 @@ final class TapThroughTests: XCTestCase {
         open("search")
         let field = app.searchFields.firstMatch
         tap(field, "the search field")
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 15) { field.tap() }
+        find(app.keyboards.firstMatch, "the keyboard")
         field.typeText("forty dollars")
-        find(text("SAID IN EPISODES"), "a transcript match")
+        find(text("Said in Episodes"), "a transcript match")
     }
 
     func testBookmarkFromThePlayer() {
@@ -185,7 +210,8 @@ final class TapThroughTests: XCTestCase {
         tap(button("Close player"), "the handle")
         tap(app.tabBars.buttons["New"].firstMatch, "the New tab")
         let filter = button("Bookmarks")
-        for _ in 0..<4 where !(filter.exists && filter.isHittable) { button("Unplayed").swipeLeft() }
+        find(filter, "the filters")
+        slideFilters(to: filter)
         tap(filter, "the Bookmarks filter")
         find(text("Good line about the drone"), "the bookmarks")
     }
