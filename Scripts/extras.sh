@@ -63,9 +63,11 @@ SIMCTL_CHILD_AUX_SCREEN=shows xcrun simctl launch "$SIM" $APP
 sleep 8
 WAIT=8 car car-shows 0.252 0.587
 car car-new 0.42 0.09
-car car-upnext 0.62 0.09
-car car-books 0.82 0.09
+car car-upnext 0.565 0.09
+car car-books 0.72 0.09
+car car-upnext-again 0.565 0.09
 car car-row 0.5 0.45
+car car-playing-next 0.93 0.09
 screencapture -x "$OUT/desktop.png" || true
 xcrun simctl io "$SIM" screenshot "$OUT/phone-with-car.png" >/dev/null 2>&1
 sleep 3

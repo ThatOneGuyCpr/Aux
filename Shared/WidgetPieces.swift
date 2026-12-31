@@ -89,7 +89,7 @@ struct ResumeWidgetView: View {
             let left = max(item.duration - position, 0)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .top) {
-                    WidgetArt(name: item.art, tint: item.tint, side: 60)
+                    WidgetArt(name: item.art, tint: item.tint, side: 52)
                     Spacer()
                     Button(intent: PlayPauseIntent()) {
                         Image(systemName: snapshot.isPlaying ? "pause.fill" : "play.fill")
@@ -238,7 +238,7 @@ struct UpNextLine: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             if let next = snapshot.upNext.first {
-                Text("Up Next · \(shortLength(snapshot.upNextSeconds))").font(.headline).widgetAccentable()
+                Text("Up Next · \(shortLength(snapshot.upNextSeconds))").font(.headline).lineLimit(1).minimumScaleFactor(0.75).widgetAccentable()
                 Text(next.title).lineLimit(1)
                 Text(next.show).lineLimit(1).foregroundStyle(.secondary)
             } else {

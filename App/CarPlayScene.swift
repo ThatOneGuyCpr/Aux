@@ -176,7 +176,6 @@ final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CPInterfa
         new.updateSections([("Today", today), ("Earlier", earlier)].filter { !$0.1.isEmpty }.map { title, episodes in
             CPListSection(items: episodes.map(playable), header: title, sectionIndexTitle: nil)
         })
-        new.tabBadge(fresh.count)
 
         let queued = engine.queue()
         let total = QueueTime.line(queued, engine: engine)
@@ -254,8 +253,9 @@ final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CPInterfa
     // MARK: Now Playing
 
     private func updateButtons() {
+        // CarPlay's own speed button reads "0×" whenever playback is paused, so this one draws the real speed.
         var buttons: [CPNowPlayingButton] = [
-            CPNowPlayingPlaybackRateButton { [weak self] _ in
+            CPNowPlayingImageButton(image: Self.picture(of: formatSpeed(engine.rate))) { [weak self] _ in
                 guard let engine = self?.engine else { return }
                 engine.setRate(PlayerEngine.speedPresets.first { $0 > engine.rate + 0.01 } ?? PlayerEngine.speedPresets[0])
             }
@@ -274,6 +274,19 @@ final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CPInterfa
         add("bookmark") { $0.bookmark() }
         add(engine.sleepTimer == .off ? "moon.zzz" : "moon.zzz.fill", on: engine.sleepTimer != .off) { $0.sleepMenu() }
         CPNowPlayingTemplate.shared.updateNowPlayingButtons(buttons)
+    }
+
+    private static func picture(of text: String) -> UIImage {
+        let most = CPNowPlayingButtonMaximumImageSize
+        let font = UIFont.systemFont(ofSize: most.height * 0.62, weight: .semibold)
+        let size = (text as NSString).size(withAttributes: [.font: font])
+        let fit = min(1, most.width / max(size.width, 1))
+        return UIGraphicsImageRenderer(size: most).image { _ in
+            let scaled = UIFont.systemFont(ofSize: font.pointSize * fit, weight: .semibold)
+            let real = (text as NSString).size(withAttributes: [.font: scaled])
+            (text as NSString).draw(at: CGPoint(x: (most.width - real.width) / 2, y: (most.height - real.height) / 2),
+                                    withAttributes: [.font: scaled, .foregroundColor: UIColor.white])
+        }.withRenderingMode(.alwaysTemplate)
     }
 
     /// Eyes on the road: the words are filled in from the transcript, no typing.
@@ -317,9 +330,4 @@ final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CPInterfa
             if let show = engine.current?.podcast, !show.isAudiobook { open(show) }
         }
     }
-}
-
-private extension CPListTemplate {
-    /// A dot on the tab while there's something new.
-    func tabBadge(_ count: Int) { showsTabBadge = count > 0 }
 }
