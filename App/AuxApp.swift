@@ -160,6 +160,9 @@ struct RootView: View {
             }
         }
         .tint(Color.auxRed)
+        // Icons in sheets and forms can miss the tint above and fall back to the window's, which would be blue.
+        .onChange(of: Color.auxRed, initial: true) { _, color in Self.tintWindows(color) }
+        .onAppear { Self.tintWindows(.auxRed) }
         .preferredColorScheme(appearance.theme.scheme)
         .fontDesign(appearance.fontChoice.design)
         .onChange(of: appearance.visibleTabs) { _, visible in
@@ -219,6 +222,12 @@ struct RootView: View {
             default:
                 break
             }
+        }
+    }
+
+    private static func tintWindows(_ color: Color) {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows { window.tintColor = UIColor(color) }
         }
     }
 

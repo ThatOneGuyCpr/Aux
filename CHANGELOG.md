@@ -38,6 +38,7 @@ Everything else
 - Some symbols in show notes could change between launches, which made every episode look edited
 - A listening goal whose date has passed says so
 - A bookmark made the moment an episode opens still gets its words
+- Icons in Settings always match your accent color
 - The player's speed button isn't cut off at very large text sizes
 - Photos picked as show artwork take up far less space
 - Diagnostics no longer reports iOS putting the app to sleep as a freeze, and keeps the reason for a crash
