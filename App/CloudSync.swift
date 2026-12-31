@@ -58,7 +58,7 @@ final class CloudSync: NSObject {
         var devices: [String: SyncDevice.State] = [:]
     }
 
-    private static var file: URL {
+    nonisolated private static var file: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("sync.json")
     }
 
