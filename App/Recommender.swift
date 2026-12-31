@@ -196,6 +196,8 @@ final class Recommender {
         loading = true
         let built = await Task.detached(priority: .utility) { await Self.build(taste) }.value
         loading = false
+        // With no connection nothing comes back. Yesterday's picks beat an empty page.
+        if built.picks.isEmpty, result?.picks.isEmpty == false { return }
         result = built
         similarCache = [:]
         save()
@@ -456,7 +458,7 @@ final class Recommender {
                              recentTitles: [], weight: 1,
                              podroll: podcast.podrollURLs.split(separator: "\n").map(String.init))
         let found = await Task.detached(priority: .utility) { await Self.buildSimilar(seed, exclude: exclude) }.value
-        similarCache[podcast.feedURL] = found
+        if !found.isEmpty { similarCache[podcast.feedURL] = found }
         return found
     }
 

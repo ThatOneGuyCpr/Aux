@@ -111,6 +111,7 @@ final class HangDetector: @unchecked Sendable {
     private var timer: DispatchSourceTimer?
     private var waitingSince: CFAbsoluteTime?
     private var reported = false
+    private var lastCheck = CFAbsoluteTimeGetCurrent()
     /// The last thing the person did, so a hang has some context.
     private var breadcrumb = "launch"
     private let threshold = 0.4
@@ -135,6 +136,13 @@ final class HangDetector: @unchecked Sendable {
 
     private func check() {
         let now = CFAbsoluteTimeGetCurrent()
+        let gap = now - lastCheck
+        lastCheck = now
+        // iOS had the whole app asleep. That isn't a hang.
+        if gap > 1 {
+            waitingSince = nil
+            reported = false
+        }
         if let since = waitingSince {
             let stuck = now - since
             if stuck > 5, !reported {
@@ -148,6 +156,10 @@ final class HangDetector: @unchecked Sendable {
             let answered = CFAbsoluteTimeGetCurrent()
             self?.queue.async {
                 guard let self, let since = self.waitingSince else { return }
+                guard CFAbsoluteTimeGetCurrent() - self.lastCheck < 1 else {
+                    self.waitingSince = nil
+                    return
+                }
                 let stuck = answered - since
                 if stuck > self.threshold, !self.reported {
                     AuxLog.warning(String(format: "Hang %.2fs after \"%@\"", stuck, self.breadcrumb))
@@ -168,7 +180,8 @@ enum CrashCatcher {
 
     static func install() {
         report()
-        markerFD = Darwin.open(AuxLog.crashMarker.path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+        // Append: the reason an exception gave is written first, and the signal that follows must not write over it.
+        markerFD = Darwin.open(AuxLog.crashMarker.path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0o644)
         if markerFD >= 0 { ftruncate(markerFD, 0) }
         for sig in signals {
             signal(sig) { number in

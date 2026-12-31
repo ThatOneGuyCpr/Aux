@@ -51,7 +51,22 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Aux.xcodeproj -scheme Aux -destination "id=$SIM" \
-            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|Test Case .*(passed|failed)|Longest|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Fatal|crash"
+            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -only-testing:AuxTests 2>&1 | tee test.log | grep -E "error:|Backup of|Restore took|Test Case .*(passed|failed)|Longest|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Fatal|crash"
+      # Up to three tries each: a simulator on a busy shared Mac sometimes misses a tap.
+      - name: Tap through the app
+        id: taps
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project Aux.xcodeproj -scheme Aux -destination "id=$SIM" \
+            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -only-testing:AuxUITests -retry-tests-on-failure -test-iterations 3 \
+            -resultBundlePath taps.xcresult 2>&1 | tee taps.log | grep -E "error:|Test Case .*(passed|failed)|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Fatal|crash"
+      - name: Pictures from the taps
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p taps shots && xcrun xcresulttool export attachments --path taps.xcresult --output-path taps
+          for f in taps/*.png; do cp "$f" "shots/tap-$(basename "$f")"; done; ls taps
       - name: Screenshots
         run: |
           xcrun simctl install booted dd/Build/Products/Debug-iphonesimulator/Aux.app
@@ -76,5 +91,5 @@ jobs:
           git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -qm "Screens from ${{ github.ref_name }} ${{ github.sha }}"
           git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "shots:shots-${{ github.ref_name }}"
       - name: Fail if tests failed
-        if: steps.tests.outcome == 'failure'
+        if: steps.tests.outcome == 'failure' || steps.taps.outcome == 'failure'
         run: exit 1

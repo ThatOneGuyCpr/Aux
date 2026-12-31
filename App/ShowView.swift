@@ -293,7 +293,10 @@ struct ShowSettingsView: View {
         let longest = max(image.size.width, image.size.height)
         let scale = min(1, 1200 / longest)
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let resized = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        // Without this the picture is drawn at the screen's 3x, nine times the pixels.
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
         guard let jpeg = resized.jpegData(compressionQuality: 0.88) else { return }
         let name = "\(UUID().uuidString).jpg"
         do {

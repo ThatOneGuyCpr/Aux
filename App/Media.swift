@@ -271,7 +271,9 @@ enum TranscriptLoader {
 
     static func load(url: String, type: String?) async throws -> [TranscriptCue] {
         guard let source = URL(string: url) else { throw FeedError.badURL }
-        let (data, _) = try await URLSession.shared.data(from: source)
+        let (data, response) = try await URLSession.shared.data(from: source)
+        // A "not found" page is not a transcript.
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { throw FeedError.http(http.statusCode) }
         let kind = (type ?? "").lowercased()
 
         if kind.contains("json"), let decoded = try? JSONDecoder().decode(JSONTranscript.self, from: data) {

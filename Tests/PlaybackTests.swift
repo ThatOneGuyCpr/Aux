@@ -6,9 +6,9 @@ import XCTest
 /// Plays real (generated) audio in the simulator.
 @MainActor
 final class PlaybackTests: XCTestCase {
-    private var container: ModelContainer!
-    private var engine: PlayerEngine!
-    private var episode: Episode!
+    fileprivate var container: ModelContainer!
+    fileprivate var engine: PlayerEngine!
+    fileprivate var episode: Episode!
 
     override func setUp() async throws {
         container = try makeContainer()
@@ -37,12 +37,12 @@ final class PlaybackTests: XCTestCase {
         engine = nil
     }
 
-    private func wait(_ seconds: Double, until done: () -> Bool = { false }) async {
+    fileprivate func wait(_ seconds: Double, until done: () -> Bool = { false }) async {
         let end = Date().addingTimeInterval(seconds)
         while Date() < end, !done() { try? await Task.sleep(for: .milliseconds(20)) }
     }
 
-    private func start(at seconds: Double) async {
+    fileprivate func start(at seconds: Double) async {
         engine.play(episode, at: seconds)
         await wait(8) { engine.currentTime > seconds + 0.4 }
         XCTAssertGreaterThan(engine.currentTime, seconds + 0.3, "Playback should be moving")
@@ -200,5 +200,67 @@ extension PlaybackTests {
         XCTAssertTrue(engine.adRanges.isEmpty)
         await wait(2.5)
         XCTAssertLessThan(engine.currentTime, 12, "It isn't skipped again")
+    }
+}
+
+/// The last seconds of an episode.
+extension PlaybackTests {
+    private func longer() {
+        let name = "test-\(UUID().uuidString).wav"
+        _ = DemoLibrary.makeAudio(named: name, seconds: 80)
+        if let old = episode.localURL { try? FileManager.default.removeItem(at: old) }
+        episode.localFileName = name
+        episode.duration = 80
+    }
+
+    func testPausingNearTheEndKeepsYourPlace() async {
+        longer()
+        await start(at: 66)
+        engine.pause()
+        XCTAssertFalse(episode.isPlayed)
+        XCTAssertGreaterThan(episode.position, 66)
+        engine.appDidEnterBackground()
+        XCTAssertFalse(episode.isPlayed)
+        engine.resume()
+        await wait(1)
+        XCTAssertGreaterThan(engine.currentTime, 65, "It picks up where it stopped, not at the start")
+    }
+
+    func testMovingOnNearTheEndFinishesIt() async {
+        longer()
+        await start(at: 66)
+        let other = Episode(key: "https://x.invalid/play#other")
+        container.mainContext.insert(other)
+        other.audioURL = "https://x.invalid/other.mp3"
+        engine.play(other)
+        XCTAssertTrue(episode.isPlayed)
+        XCTAssertEqual(episode.position, 0)
+        engine.unloadIfCurrent(other)
+    }
+
+    func testOneClosedInItsLastSecondsIsNotBroughtBack() async throws {
+        episode.duration = 3600
+        episode.position = 3595
+        episode.lastPlayedAt = .now
+        let earlier = Episode(key: "https://x.invalid/play#earlier")
+        container.mainContext.insert(earlier)
+        earlier.duration = 3600
+        earlier.position = 100
+        earlier.lastPlayedAt = .now.addingTimeInterval(-500)
+        earlier.audioURL = "https://x.invalid/earlier.mp3"
+        try container.mainContext.save()
+        let fresh = PlayerEngine(context: container.mainContext)
+        XCTAssertEqual(fresh.current?.key, earlier.key)
+        XCTAssertTrue(episode.isPlayed)
+        fresh.unloadIfCurrent(earlier)
+    }
+
+    func testUndoingAnArchiveKeepsItOutOfTheArchive() {
+        episode.keepOutOfArchive = true
+        Undoable.archive(episode)
+        XCTAssertFalse(episode.keepOutOfArchive)
+        UndoCenter.shared.undo()
+        XCTAssertTrue(episode.keepOutOfArchive)
+        XCTAssertTrue(episode.isDownloaded)
     }
 }

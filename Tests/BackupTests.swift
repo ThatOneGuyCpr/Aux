@@ -77,4 +77,20 @@ final class BackupTests: XCTestCase {
         stats.merge(StatsData(days: ["2020-01-01": day], titles: [:], seeded: true))
         XCTAssertEqual(stats.data.days["2020-01-01"]?.seconds, 500)
     }
+
+    func testRecapSurvivesNewYear() throws {
+        var day = DayStats()
+        day.seconds = 7200
+        let data = StatsData(days: ["2026-06-01": day], titles: [:], seeded: true)
+        let calendar = Calendar.current
+        let december = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 31)))
+        let january = try XCTUnwrap(calendar.date(from: DateComponents(year: 2027, month: 1, day: 1)))
+        XCTAssertEqual(StatsSummary.recapYears(data, now: december), [2026])
+        XCTAssertEqual(StatsSummary.recapYears(data, now: january), [2026])
+        var both = data
+        both.days["2027-01-01"] = day
+        XCTAssertEqual(StatsSummary.recapYears(both, now: january), [2027, 2026])
+        XCTAssertEqual(StatsSummary.recapYears(both, now: try XCTUnwrap(calendar.date(from: DateComponents(year: 2027, month: 2, day: 1)))), [2027])
+        XCTAssertEqual(StatsSummary.recapYears(StatsData(), now: january), [])
+    }
 }

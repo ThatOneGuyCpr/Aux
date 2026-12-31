@@ -59,13 +59,29 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Aux.app/Aux"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
+  # Taps through the app like a person would.
+  AuxUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: Aux
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.auxpod.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Aux
+
 schemes:
   Aux:
     build:
       targets:
         Aux: all
         AuxTests: [test]
+        AuxUITests: [test]
     test:
       config: Debug
       targets:
         - AuxTests
+        - AuxUITests

@@ -183,7 +183,7 @@ final class FeedParser: NSObject, XMLParserDelegate {
     }
 
     private func bestTranscript() -> (url: String, type: String)? {
-        let ranking = ["text/vtt", "application/x-subrip", "application/srt", "application/json", "text/html", "text/plain"]
+        let ranking = ["text/vtt", "application/x-subrip", "application/srt", "text/srt", "application/json", "text/html", "text/plain"]
         return transcripts.min { a, b in
             (ranking.firstIndex(of: a.type) ?? 99) < (ranking.firstIndex(of: b.type) ?? 99)
         }
@@ -290,11 +290,14 @@ extension String {
         s = s.replacingOccurrences(of: "</p>|</li>|</div>", with: "\n\n", options: [.regularExpression, .caseInsensitive])
         s = s.replacingOccurrences(of: "<li[^>]*>", with: "• ", options: [.regularExpression, .caseInsensitive])
         s = s.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-        let entities = ["&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'",
+        let entities = ["&nbsp;": " ", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'",
                         "&apos;": "'", "&rsquo;": "\u{2019}", "&lsquo;": "\u{2018}", "&rdquo;": "\u{201D}",
                         "&ldquo;": "\u{201C}", "&mdash;": "\u{2014}", "&ndash;": "\u{2013}", "&hellip;": "\u{2026}"]
         for (entity, char) in entities { s = s.replacingOccurrences(of: entity, with: char) }
         s = s.decodingNumericEntities
+        // Last, so "&amp;lt;" always comes out as "&lt;". Any other order gives a different answer from one launch to the
+        // next, and every episode looks edited.
+        s = s.replacingOccurrences(of: "&amp;", with: "&")
         s = s.replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
         s = s.replacingOccurrences(of: "\\n[ \\t]+", with: "\n", options: .regularExpression)
         s = s.replacingOccurrences(of: "\\n\\s*\\n\\s*\\n+", with: "\n\n", options: .regularExpression)

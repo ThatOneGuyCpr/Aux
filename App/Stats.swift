@@ -233,6 +233,16 @@ struct StatsSummary {
 
     init() {}
 
+    /// Which years have a recap to show, newest first.
+    static func recapYears(_ data: StatsData, now: Date = Date()) -> [Int] {
+        let parts = Calendar.current.dateComponents([.year, .month], from: now)
+        guard let year = parts.year, let month = parts.month else { return [] }
+        let listened = { (y: Int) in StatsSummary(data, period: .year, year: y).seconds >= 60 }
+        var years = listened(year) ? [year] : []
+        if month == 1 || years.isEmpty, listened(year - 1) { years.append(year - 1) }
+        return years
+    }
+
     init(_ data: StatsData, period: StatsPeriod, year: Int? = nil) {
         let calendar = Calendar.current
         let now = Date()
@@ -303,12 +313,16 @@ func formatHours(_ seconds: Double) -> String {
 struct StatsView: View {
     @Query(filter: #Predicate<Podcast> { !$0.isAudiobook }) private var podcasts: [Podcast]
     @State private var period: StatsPeriod = .week
-    @State private var showingRecap = false
+    @State private var recap: RecapYear?
     @State private var confirmReset = false
     private var stats: ListeningStats { .shared }
 
     private var summary: StatsSummary { StatsSummary(stats.data, period: period) }
-    private var recapYear: Int { Calendar.current.component(.year, from: Date()) }
+
+    private struct RecapYear: Identifiable { let id: Int }
+
+    /// Last year's recap stays for January, when people look back, and for as long as this year has nothing to show.
+    private var recapYears: [Int] { StatsSummary.recapYears(stats.data) }
 
     var body: some View {
         let summary = self.summary
@@ -335,10 +349,25 @@ struct StatsView: View {
                 .padding(.vertical, 6)
 
                 if summary.bars.contains(where: { $0.seconds > 0 }) {
-                    Chart(summary.bars, id: \.date) { bar in
-                        BarMark(x: .value("When", bar.label), y: .value("Hours", bar.seconds / 3600))
+                    // Placed by position, not by label: Tuesday and Thursday are both "T" and would share one bar.
+                    let every = max((summary.bars.count + 7) / 8, 1)
+                    let spots = summary.bars.indices.map(String.init)
+                    Chart(Array(summary.bars.enumerated()), id: \.offset) { spot, bar in
+                        BarMark(x: .value("When", String(spot)), y: .value("Hours", bar.seconds / 3600))
                             .foregroundStyle(Color.accentColor.gradient)
                             .cornerRadius(3)
+                            .accessibilityLabel(bar.date.formatted(date: .abbreviated, time: .omitted))
+                            .accessibilityValue(formatHours(bar.seconds))
+                    }
+                    .chartXScale(domain: spots)
+                    .chartXAxis {
+                        AxisMarks(values: summary.bars.count > 12 ? spots.enumerated().filter { $0.offset % every == 0 }.map(\.element) : spots) { value in
+                            AxisValueLabel {
+                                if let spot = value.as(String.self).flatMap(Int.init), summary.bars.indices.contains(spot) {
+                                    Text(summary.bars[spot].label)
+                                }
+                            }
+                        }
                     }
                     .chartYAxis { AxisMarks(position: .leading) }
                     .frame(height: 160)
@@ -405,13 +434,16 @@ struct StatsView: View {
             }
 
             Section {
-                Button {
-                    showingRecap = true
-                } label: {
-                    Label("Your \(String(recapYear)) Recap", systemImage: "sparkles.rectangle.stack")
-                        .font(.headline)
+                ForEach(recapYears, id: \.self) { year in
+                    Button { recap = RecapYear(id: year) } label: {
+                        Label("Your \(String(year)) Recap", systemImage: "sparkles.rectangle.stack")
+                            .font(.headline)
+                    }
                 }
-                .disabled(StatsSummary(stats.data, period: .year, year: recapYear).seconds < 60)
+                if recapYears.isEmpty {
+                    Label("Your recap appears once you've listened to something", systemImage: "sparkles.rectangle.stack")
+                        .foregroundStyle(.secondary)
+                }
             } footer: {
                 if summary.hasEstimates {
                     Text("Listening from before stats were added is estimated from the episodes you finished, so it has no time of day or time saved.")
@@ -424,9 +456,7 @@ struct StatsView: View {
         }
         .navigationTitle("Listening Stats")
         .navigationBarTitleDisplayMode(.inline)
-        .fullScreenCover(isPresented: $showingRecap) {
-            RecapView(year: recapYear, podcasts: podcasts)
-        }
+        .fullScreenCover(item: $recap) { RecapView(year: $0.id, podcasts: podcasts) }
         .confirmationDialog("Reset all listening stats?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Reset Stats", role: .destructive) { stats.reset() }
         } message: {

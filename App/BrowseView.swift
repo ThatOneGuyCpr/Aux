@@ -167,7 +167,7 @@ private struct FeaturedCard: View {
         .padding(18)
         .frame(height: 196)
         .background(RoundedRectangle(cornerRadius: 18).fill(tint.gradient))
-        .task {
+        .task(id: show.artworkURL) {
             if let color = await ImageCache.shared.tint(show.artworkURL) { tint = color }
         }
     }
@@ -401,7 +401,10 @@ struct SearchView: View {
                 results = found
                 error = nil
             } catch {
-                if !Task.isCancelled { self.error = error.localizedDescription }
+                guard !Task.isCancelled else { return }
+                // Not the last search's shows under this search's words.
+                results = []
+                self.error = error.localizedDescription
             }
             let extra = await fromIndex ?? []
             guard !Task.isCancelled else { return }

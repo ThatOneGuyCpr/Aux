@@ -102,6 +102,7 @@ struct EpisodeSnapshot {
     let queueOrder: Int?
     let isArchived: Bool
     let archivedAt: Date?
+    let keepOutOfArchive: Bool
 
     init(_ episode: Episode) {
         self.episode = episode
@@ -111,6 +112,7 @@ struct EpisodeSnapshot {
         queueOrder = episode.queueOrder
         isArchived = episode.isArchived
         archivedAt = episode.archivedAt
+        keepOutOfArchive = episode.keepOutOfArchive
     }
 
     func restore() {
@@ -120,6 +122,7 @@ struct EpisodeSnapshot {
         episode.queueOrder = queueOrder
         episode.isArchived = isArchived
         episode.archivedAt = archivedAt
+        episode.keepOutOfArchive = keepOutOfArchive
     }
 }
 

@@ -90,6 +90,7 @@ enum Library {
         episode.keepOutOfArchive = false
         episode.isNew = false
         episode.queueOrder = nil
+        if let downloads = DownloadManager.current, downloads.item(episode) != nil { downloads.cancel(episode) }
         removeDownload(episode)
     }
 

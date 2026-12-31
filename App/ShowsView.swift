@@ -482,6 +482,12 @@ struct SettingsView: View {
                         ShareLink(item: backupURL) {
                             Label("Back Up Library", systemImage: "externaldrive.badge.checkmark")
                         }
+                    } else {
+                        HStack {
+                            Label("Back Up Library", systemImage: "externaldrive.badge.checkmark").foregroundStyle(.secondary)
+                            Spacer()
+                            ProgressView()
+                        }
                     }
                     Button {
                         pickerMode = .importFile
@@ -493,7 +499,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup by Hand")
                 } footer: {
-                    Text("A backup holds your shows, listening progress, playlists, bookmarks, Up Next, every setting, your listening stats, and audiobook progress and notes. Audio files aren't included, so add audiobooks again from Files after a restore and they pick up where you left off.\n\nRestore or Import takes an Aux backup or an OPML file from Pocket Casts, Overcast, Apple Podcasts or any other app.")
+                    Text("A backup holds your shows, listening progress, playlists, bookmarks, Up Next, your own artwork, every setting, your listening stats, and audiobook progress and notes. Audio and transcripts aren't included: podcast downloads come down again on their own, and audiobooks pick up where you left off once you add them again from Files.\n\nRestore or Import takes an Aux backup or an OPML file from Pocket Casts, Overcast, Apple Podcasts or any other app.")
                 }
 
                 Section {
@@ -546,8 +552,8 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .task { makeFiles() }
-            .onChange(of: transfer.busy) { _, busy in if !busy { makeFiles() } }
+            .task { await makeFiles() }
+            .onChange(of: transfer.busy) { _, busy in if !busy { Task { await makeFiles() } } }
             .fileImporter(isPresented: Binding(get: { pickerMode != nil }, set: { if !$0 { pickerMode = nil } }),
                           allowedContentTypes: pickerMode == .backupFolder ? [.folder] : [.data, .xml, .json]) { result in
                 let mode = pickerMode
@@ -568,10 +574,10 @@ struct SettingsView: View {
         }
     }
 
-    private func makeFiles() {
-        backupURL = transfer.backupFile(context: context, rate: engine.globalRate)
+    private func makeFiles() async {
         opmlURL = OPML.exportFile(shows.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending })
         storage = downloads.bytesOnDisk
+        backupURL = await transfer.backupFile(context: context, rate: engine.globalRate)
     }
 }
 

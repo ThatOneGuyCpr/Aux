@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftData
+import UIKit
 
 // MARK: OPML
 
@@ -88,8 +89,8 @@ enum OPML {
 // MARK: Full backup
 
 /// Everything OPML can't carry: listening progress, played episodes, Up next and speed.
-struct LibraryBackup: Codable {
-    struct Show: Codable {
+struct LibraryBackup: Codable, Sendable {
+    struct Show: Codable, Sendable {
         var feedURL: String
         var title: String
         var subscribed: Bool
@@ -120,18 +121,25 @@ struct LibraryBackup: Codable {
         var adMode: Int?
         // Added in 0.13.
         var autoQueue: Int?
+        // Added in 0.14, so a show whose feed is down (or gone) still comes back.
+        var author: String?
+        var artworkURL: String?
+        var category: String?
     }
 
-    struct PlaylistBackup: Codable {
+    struct PlaylistBackup: Codable, Sendable {
         var name: String
         var icon: String
         var isSmart: Bool
         var sortIndex: Int
         var episodeKeys: [String]
         var rulesJSON: String
+        // Added in 0.14.
+        var colorHex: Int?
+        var createdAt: Date?
     }
 
-    struct BookmarkBackup: Codable {
+    struct BookmarkBackup: Codable, Sendable {
         var episodeKey: String
         var time: Double
         var note: String
@@ -140,9 +148,11 @@ struct LibraryBackup: Codable {
         var showTitle: String
         // Added in 0.13.
         var quote: String?
+        // Added in 0.14.
+        var wantsQuote: Bool?
     }
 
-    struct EpisodeState: Codable {
+    struct EpisodeState: Codable, Sendable {
         var feedURL: String
         var guid: String
         var position: Double
@@ -155,6 +165,19 @@ struct LibraryBackup: Codable {
         // Added in 0.12.
         var starredAt: Date?
         var skippedChapters: String?
+        // Added in 0.14. Enough to put an episode back after its show has dropped it from the feed.
+        var title: String?
+        var pubDate: Date?
+        var duration: Double?
+        var audioURL: String?
+        var artworkURL: String?
+        var link: String?
+        var notAds: String?
+        var keepOutOfArchive: Bool?
+        var skipAutoDownload: Bool?
+        var wasDownloaded: Bool?
+
+        var key: String { feedURL + "#" + guid }
     }
 
     var app = "Aux"
@@ -169,10 +192,13 @@ struct LibraryBackup: Codable {
     var settings: Data?
     var stats: StatsData?
     var books: [BookState]?
+    /// Added in 0.14: your own show artwork and book covers, by feed.
+    var artwork: [String: Data]?
 
     static func decode(_ data: Data) -> LibraryBackup? {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
+        decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
         guard let backup = try? decoder.decode(LibraryBackup.self, from: data), backup.app == "Aux" else { return nil }
         return backup
     }
@@ -193,27 +219,45 @@ final class LibraryTransfer {
 
     // MARK: Export
 
-    func backupFile(context: ModelContext, rate: Float) -> URL? {
-        guard let data = backupData(context: context, rate: rate) else { return nil }
-        let day = Date().formatted(.iso8601.year().month().day())
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Aux Backup \(day).json")
-        do {
-            try data.write(to: url, options: .atomic)
-            return url
-        } catch {
-            return nil
-        }
+    /// Reads the library on the main thread, then does the slow part (pictures, encoding, writing) off it.
+    func backupFile(context: ModelContext, rate: Float) async -> URL? {
+        let (backup, pictures) = snapshot(context: context, rate: rate)
+        return await Task.detached(priority: .userInitiated) { () -> URL? in
+            guard let data = Self.encode(backup, pictures: pictures) else { return nil }
+            let day = Date().formatted(.iso8601.year().month().day())
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Aux Backup \(day).json")
+            return (try? data.write(to: url, options: .atomic)) == nil ? nil : url
+        }.value
     }
 
     func backupData(context: ModelContext, rate: Float) -> Data? {
+        let (backup, pictures) = snapshot(context: context, rate: rate)
+        return Self.encode(backup, pictures: pictures)
+    }
+
+    /// The library as plain values, plus the names of the picture files that go with it.
+    private func snapshot(context: ModelContext, rate: Float) -> (LibraryBackup, pictures: [String: String]) {
         let podcasts = (try? context.fetch(FetchDescriptor<Podcast>())) ?? []
-        let touched = (try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate {
+        let lists = (try? context.fetch(FetchDescriptor<Playlist>())) ?? []
+        let marks = (try? context.fetch(FetchDescriptor<Bookmark>())) ?? []
+        var touched = (try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate {
             $0.isPlayed || $0.position > 1 || $0.lastPlayedAt != nil || $0.queueOrder != nil || $0.isStarred || $0.isArchived
         }))) ?? []
+        // Anything a playlist or bookmark points to, and anything downloaded or corrected.
+        let named = Array(Set(lists.flatMap(\.episodeKeys) + marks.map(\.episodeKey)))
+        var have = Set(touched.map(\.key))
+        for start in stride(from: 0, to: named.count, by: 200) {
+            let keys = Array(named[start..<min(start + 200, named.count)])
+            touched += ((try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate { keys.contains($0.key) }))) ?? [])
+                .filter { have.insert($0.key).inserted }
+        }
+        touched += ((try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate {
+            $0.localFileName != nil || $0.notAds != "" || $0.keepOutOfArchive || $0.skipAutoDownload
+        }))) ?? []).filter { have.insert($0.key).inserted }
 
         let neededFeeds = Set(touched.map(\.feedURL))
-        let shows = podcasts
-            .filter { !$0.isAudiobook && ($0.isSubscribed || neededFeeds.contains($0.feedURL) || $0.rating != 0) }
+        let kept = podcasts.filter { !$0.isAudiobook && ($0.isSubscribed || neededFeeds.contains($0.feedURL) || $0.rating != 0) }
+        let shows = kept
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
             .map { LibraryBackup.Show(feedURL: $0.feedURL, title: $0.title, subscribed: $0.isSubscribed, subscribedAt: $0.subscribedAt,
                                       customSpeed: $0.customSpeed, skipIntro: $0.skipIntro, skipOutro: $0.skipOutro,
@@ -223,40 +267,69 @@ final class LibraryTransfer {
                                       archivePlayedDays: $0.archivePlayedDays, archiveUnplayedDays: $0.archiveUnplayedDays,
                                       keepLatest: $0.keepLatest, effectsOverride: $0.effectsOverride,
                                       trimLevel: $0.trimLevel, volumeBoost: $0.volumeBoost, adMode: $0.adMode,
-                                      autoQueue: $0.autoQueue) }
+                                      autoQueue: $0.autoQueue, author: $0.author, artworkURL: $0.artworkURL, category: $0.category) }
         let states = touched.filter { !$0.isBook }.map {
             LibraryBackup.EpisodeState(feedURL: $0.feedURL, guid: $0.guid, position: $0.position, isPlayed: $0.isPlayed,
                                        isNew: $0.isNew, lastPlayedAt: $0.lastPlayedAt, queueOrder: $0.queueOrder,
                                        isStarred: $0.isStarred, isArchived: $0.isArchived, starredAt: $0.starredAt,
-                                       skippedChapters: $0.skippedChapters.isEmpty ? nil : $0.skippedChapters)
+                                       skippedChapters: $0.skippedChapters.isEmpty ? nil : $0.skippedChapters,
+                                       title: $0.title, pubDate: $0.pubDate, duration: $0.duration, audioURL: $0.audioURL,
+                                       artworkURL: $0.artworkURL, link: $0.link, notAds: $0.notAds.isEmpty ? nil : $0.notAds,
+                                       keepOutOfArchive: $0.keepOutOfArchive ? true : nil,
+                                       skipAutoDownload: $0.skipAutoDownload ? true : nil,
+                                       wasDownloaded: $0.isDownloaded ? true : nil)
         }
         var backup = LibraryBackup(created: .now, playbackRate: rate, shows: shows, episodes: states)
-        let lists = (try? context.fetch(FetchDescriptor<Playlist>())) ?? []
         backup.playlists = lists.map {
             LibraryBackup.PlaylistBackup(name: $0.name, icon: $0.icon, isSmart: $0.isSmart, sortIndex: $0.sortIndex,
-                                         episodeKeys: $0.episodeKeys, rulesJSON: $0.rulesJSON)
+                                         episodeKeys: $0.episodeKeys, rulesJSON: $0.rulesJSON, colorHex: $0.colorHex,
+                                         createdAt: $0.createdAt)
         }
-        let marks = (try? context.fetch(FetchDescriptor<Bookmark>())) ?? []
         backup.bookmarks = marks.filter { !$0.episodeKey.hasPrefix("aux-book://") }.map {
             LibraryBackup.BookmarkBackup(episodeKey: $0.episodeKey, time: $0.time, note: $0.note, createdAt: $0.createdAt,
-                                         episodeTitle: $0.episodeTitle, showTitle: $0.showTitle, quote: $0.quote)
+                                         episodeTitle: $0.episodeTitle, showTitle: $0.showTitle, quote: $0.quote,
+                                         wantsQuote: $0.wantsQuote)
         }
         backup.settings = SettingsBackup.export()
         backup.stats = ListeningStats.shared.data
         backup.books = BookMemory.export(context: context)
+        // Covers of books still waiting for their audio have to travel again too.
+        backup.artwork = BookMemory.waitingCovers()
+
+        var pictures: [String: String] = [:]
+        for podcast in podcasts where podcast.isAudiobook || podcast.customArtworkFile != nil {
+            if let file = podcast.customArtworkFile ?? podcast.displayArtwork.flatMap({ URL(string: $0) })?.lastPathComponent {
+                pictures[podcast.feedURL] = file
+            }
+        }
+        return (backup, pictures)
+    }
+
+    nonisolated private static func encode(_ snapshot: LibraryBackup, pictures: [String: String]) -> Data? {
+        var backup = snapshot
+        var artwork = backup.artwork ?? [:]
+        for (feed, file) in pictures { artwork[feed] = BackupPicture.read(file) }
+        backup.artwork = artwork.isEmpty ? nil : artwork
 
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try? encoder.encode(backup)
+        encoder.outputFormatting = [.sortedKeys]
+        // One broken length anywhere must not cost you the whole backup.
+        encoder.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+        do {
+            return try encoder.encode(backup)
+        } catch {
+            AuxLog.error("Couldn't make a backup", error)
+            return nil
+        }
     }
 
     // MARK: Automatic backups
 
     private static let folderKey = "auxAutoBackupFolder"
     private static let lastAutoKey = "auxLastAutoBackup"
-    private static let autoPrefix = "Aux Auto Backup "
-    private static let keepCount = 10
+    nonisolated private static let autoPrefix = "Aux Auto Backup "
+    nonisolated private static let keepCount = 10
 
     private(set) var autoBackupError: String?
     private(set) var lastAutoBackup: Date? = UserDefaults.standard.object(forKey: LibraryTransfer.lastAutoKey) as? Date
@@ -294,15 +367,34 @@ final class LibraryTransfer {
         backUpNow(context: context, rate: rate)
     }
 
+    @ObservationIgnored private var backingUp = false
+
     func backUpNow(context: ModelContext, rate: Float) {
+        guard !backingUp else { return }
         guard let folder = Self.resolveFolder() else {
             autoBackupError = "The backup folder can't be found. Choose it again."
             return
         }
-        guard let data = backupData(context: context, rate: rate) else {
-            autoBackupError = "The backup couldn't be created."
-            return
+        backingUp = true
+        let (backup, pictures) = snapshot(context: context, rate: rate)
+        Task {
+            // Waiting on iCloud Drive can take seconds, so none of this happens on the main thread.
+            let problem = await Task.detached(priority: .utility) { () -> String? in
+                guard let data = Self.encode(backup, pictures: pictures) else { return "The backup couldn't be created." }
+                return Self.write(data, to: folder)
+            }.value
+            backingUp = false
+            autoBackupError = problem
+            guard problem == nil else { return }
+            let now = Date()
+            UserDefaults.standard.set(now, forKey: Self.lastAutoKey)
+            lastAutoBackup = now
+            autoFolderName = folder.lastPathComponent
         }
+    }
+
+    /// Saves one automatic backup and lets go of old ones. Returns what went wrong, if anything.
+    nonisolated private static func write(_ data: Data, to folder: URL) -> String? {
         let scoped = folder.startAccessingSecurityScopedResource()
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
 
@@ -310,7 +402,7 @@ final class LibraryTransfer {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HHmm"
         let stamp = formatter.string(from: Date())
-        let target = folder.appendingPathComponent("\(Self.autoPrefix)\(stamp).json")
+        let target = folder.appendingPathComponent("\(autoPrefix)\(stamp).json")
 
         var coordinationError: NSError?
         var writeError: Error?
@@ -318,26 +410,20 @@ final class LibraryTransfer {
             do { try data.write(to: url, options: .atomic) } catch { writeError = error }
         }
         if let problem = writeError ?? coordinationError {
-            autoBackupError = "Backup failed: \(problem.localizedDescription)"
             AuxLog.error("Automatic backup failed", problem)
-            return
+            return "Backup failed: \(problem.localizedDescription)"
         }
 
         // Keep the newest few automatic backups. Backups saved by hand are never touched.
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        let autos = names.filter { $0.hasPrefix(Self.autoPrefix) && $0.hasSuffix(".json") }.sorted(by: >)
-        for name in autos.dropFirst(Self.keepCount) {
+        let autos = names.filter { $0.hasPrefix(autoPrefix) && $0.hasSuffix(".json") }.sorted(by: >)
+        for name in autos.dropFirst(keepCount) {
             let old = folder.appendingPathComponent(name)
             NSFileCoordinator().coordinate(writingItemAt: old, options: .forDeleting, error: nil) { url in
                 try? FileManager.default.removeItem(at: url)
             }
         }
-
-        let now = Date()
-        UserDefaults.standard.set(now, forKey: Self.lastAutoKey)
-        lastAutoBackup = now
-        autoFolderName = folder.lastPathComponent
-        autoBackupError = nil
+        return nil
     }
 
     private static func resolveFolder() -> URL? {
@@ -370,7 +456,7 @@ final class LibraryTransfer {
             return
         }
         if let backup = LibraryBackup.decode(data) {
-            await restore(backup, context: context, engine: engine)
+            await restore(backup, context: context, engine: engine, downloads: DownloadManager.current)
         } else if OPML.looksLikeOPML(data) {
             await importFeeds(OPML.feedURLs(in: data), context: context)
         } else {
@@ -395,7 +481,7 @@ final class LibraryTransfer {
         busy = false
     }
 
-    private func restore(_ backup: LibraryBackup, context: ModelContext, engine: PlayerEngine) async {
+    func restore(_ backup: LibraryBackup, context: ModelContext, engine: PlayerEngine, downloads: DownloadManager? = nil) async {
         busy = true
         failures = []
         status = "Restoring \(backup.shows.count) shows…"
@@ -409,32 +495,39 @@ final class LibraryTransfer {
         let second = await FeedService.importFeeds(others, subscribe: false, context: context) { done, _ in
             self.status = "Restoring \(followed.count + done) of \(total) shows…"
         }
+        // A feed that's down, or gone for good, still gets its show back. The next refresh tries it again.
+        for show in backup.shows where FeedService.existing(show.feedURL, in: context) == nil {
+            let podcast = Podcast(feedURL: show.feedURL)
+            context.insert(podcast)
+            podcast.title = show.title
+            podcast.author = show.author ?? ""
+            podcast.artworkURL = show.artworkURL
+            podcast.category = show.category ?? ""
+            podcast.isSubscribed = show.subscribed
+        }
 
+        status = "Restoring progress…"
         var restored = 0
-        for state in backup.episodes {
-            let key = state.feedURL + "#" + state.guid
-            var descriptor = FetchDescriptor<Episode>(predicate: #Predicate { $0.key == key })
-            descriptor.fetchLimit = 1
-            guard let episode = try? context.fetch(descriptor).first else { continue }
-            // Keep whichever side was listened to more recently.
-            let localIsNewer = (episode.lastPlayedAt ?? .distantPast) > (state.lastPlayedAt ?? .distantPast)
-            if !localIsNewer {
-                episode.position = state.position
-                episode.isPlayed = state.isPlayed
-                episode.lastPlayedAt = state.lastPlayedAt
-                episode.isNew = state.isNew
+        var wanted: [Episode] = []
+        for start in stride(from: 0, to: backup.episodes.count, by: 200) {
+            let states = backup.episodes[start..<min(start + 200, backup.episodes.count)]
+            let keys = states.map(\.key)
+            let found = (try? context.fetch(FetchDescriptor<Episode>(predicate: #Predicate { keys.contains($0.key) }))) ?? []
+            let byKey = Dictionary(found.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+            var shows: [String: Podcast] = [:]
+            for state in states {
+                var episode = byKey[state.key]
+                if episode == nil {
+                    if shows[state.feedURL] == nil { shows[state.feedURL] = FeedService.existing(state.feedURL, in: context) }
+                    if let show = shows[state.feedURL] { episode = Self.revive(state, in: show, context: context) }
+                }
+                guard let episode else { continue }
+                Self.apply(state, to: episode)
+                if state.wasDownloaded == true, !episode.isPlayed, !episode.isDownloaded { wanted.append(episode) }
+                restored += 1
             }
-            if episode.queueOrder == nil, let order = state.queueOrder { episode.queueOrder = order }
-            if state.isStarred == true, !episode.isStarred {
-                episode.isStarred = true
-                episode.starredAt = state.starredAt ?? .now
-            }
-            if let skipped = state.skippedChapters, episode.skippedChapters.isEmpty { episode.skippedChapters = skipped }
-            if state.isArchived == true, !episode.isArchived, episode.queueOrder == nil {
-                episode.isArchived = true
-                episode.archivedAt = .now
-            }
-            restored += 1
+            // A big library is thousands of these, so let the screen keep up.
+            await Task.yield()
         }
         for show in backup.shows {
             guard let podcast = FeedService.existing(show.feedURL, in: context) else { continue }
@@ -458,6 +551,9 @@ final class LibraryTransfer {
             if let boost = show.volumeBoost { podcast.volumeBoost = boost }
             if let ads = show.adMode { podcast.adMode = ads }
             if let queue = show.autoQueue { podcast.autoQueue = queue }
+            if podcast.customArtworkFile == nil, let picture = backup.artwork?[show.feedURL] {
+                podcast.customArtworkFile = BackupPicture.save(picture)
+            }
         }
         // Playlists and bookmarks: add what isn't already here, matched by name and by spot.
         let existingLists = (try? context.fetch(FetchDescriptor<Playlist>())) ?? []
@@ -467,6 +563,8 @@ final class LibraryTransfer {
             list.sortIndex = saved.sortIndex
             list.episodeKeys = saved.episodeKeys
             list.rulesJSON = saved.rulesJSON
+            if let color = saved.colorHex { list.colorHex = color }
+            if let date = saved.createdAt { list.createdAt = date }
             context.insert(list)
         }
         let existingMarks = (try? context.fetch(FetchDescriptor<Bookmark>())) ?? []
@@ -479,9 +577,10 @@ final class LibraryTransfer {
             mark.episodeTitle = saved.episodeTitle
             mark.showTitle = saved.showTitle
             mark.quote = saved.quote ?? ""
+            mark.wantsQuote = saved.wantsQuote ?? true
             context.insert(mark)
         }
-        let books = BookMemory.restore(backup.books ?? [], context: context)
+        let books = BookMemory.restore(backup.books ?? [], covers: backup.artwork ?? [:], context: context)
         try? context.save()
         if let settings = backup.settings {
             SettingsBackup.restore(settings)
@@ -493,13 +592,79 @@ final class LibraryTransfer {
         if let stats = backup.stats { ListeningStats.shared.merge(stats) }
         if backup.playbackRate > 0 { engine.setGlobalRate(backup.playbackRate) }
         engine.restoreIfIdle()
+        // What was on the old phone comes down again, following the Wi-Fi setting.
+        for episode in wanted { downloads?.download(episode, automatic: true) }
 
         failures = first.failed + second.failed
         status = "Restored \(first.added) show\(first.added == 1 ? "" : "s") and progress on \(restored) episode\(restored == 1 ? "" : "s")" +
-            (failures.isEmpty ? "." : ". \(failures.count) feed\(failures.count == 1 ? "" : "s") couldn't be loaded.")
+            (failures.isEmpty ? "." : ". \(failures.count) feed\(failures.count == 1 ? "" : "s") couldn't be loaded; your place is kept and Aux will try again.")
+        if downloads != nil, !wanted.isEmpty { status? += " Downloading \(wanted.count) episode\(wanted.count == 1 ? "" : "s") again." }
         if books.waiting > 0 {
             status? += " Add your \(books.waiting == 1 ? "audiobook" : "\(books.waiting) audiobooks") again from Files to pick up where you left off."
         }
         busy = false
+    }
+
+    /// Puts back an episode its show no longer lists.
+    private static func revive(_ state: LibraryBackup.EpisodeState, in podcast: Podcast, context: ModelContext) -> Episode? {
+        guard let title = state.title, let audio = state.audioURL, !audio.isEmpty else { return nil }
+        let episode = Episode(key: state.key)
+        context.insert(episode)
+        episode.feedURL = state.feedURL
+        episode.guid = state.guid
+        episode.title = title
+        episode.audioURL = audio
+        episode.pubDate = state.pubDate ?? .distantPast
+        episode.duration = state.duration ?? 0
+        episode.artworkURL = state.artworkURL
+        episode.link = state.link
+        episode.podcast = podcast
+        return episode
+    }
+
+    private static func apply(_ state: LibraryBackup.EpisodeState, to episode: Episode) {
+        // Keep whichever side was listened to more recently.
+        let localIsNewer = (episode.lastPlayedAt ?? .distantPast) > (state.lastPlayedAt ?? .distantPast)
+        if !localIsNewer {
+            episode.position = state.position.isFinite ? state.position : 0
+            episode.isPlayed = state.isPlayed
+            episode.lastPlayedAt = state.lastPlayedAt
+            episode.isNew = state.isNew
+        }
+        if episode.queueOrder == nil, let order = state.queueOrder { episode.queueOrder = order }
+        if state.isStarred == true, !episode.isStarred {
+            episode.isStarred = true
+            episode.starredAt = state.starredAt ?? .now
+        }
+        if let skipped = state.skippedChapters, episode.skippedChapters.isEmpty { episode.skippedChapters = skipped }
+        if let refused = state.notAds, episode.notAds.isEmpty { episode.notAds = refused }
+        if state.keepOutOfArchive == true { episode.keepOutOfArchive = true }
+        if state.skipAutoDownload == true { episode.skipAutoDownload = true }
+        if state.isArchived == true, !episode.isArchived, episode.queueOrder == nil {
+            episode.isArchived = true
+            episode.archivedAt = .now
+        }
+    }
+}
+
+/// Your own pictures, small enough to travel in a backup.
+enum BackupPicture {
+    static func read(_ name: String) -> Data? {
+        guard let data = try? Data(contentsOf: ArtworkFiles.directory.appendingPathComponent(name)) else { return nil }
+        guard data.count > 400_000, let image = UIImage(data: data) else { return data }
+        let scale = min(1, 1000 / max(image.size.width, image.size.height, 1))
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.82) { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+    }
+
+    /// Saves a picture under a new name and returns that name.
+    static func save(_ data: Data) -> String? {
+        guard UIImage(data: data) != nil else { return nil }
+        let name = "\(UUID().uuidString).jpg"
+        return (try? data.write(to: ArtworkFiles.directory.appendingPathComponent(name), options: .atomic)) == nil ? nil : name
     }
 }

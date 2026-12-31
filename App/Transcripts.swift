@@ -671,12 +671,15 @@ final class Transcriber {
         }
 
         phases[key] = .analyzing
+        // Ads get added after the feed's own length was written down, so go by the audio when it's here. Otherwise
+        // anything found in the last few minutes is thrown out for being past the end.
+        let length = max(realDuration, segments.last { $0.start >= 0 }?.end ?? 0)
         let finalSegments = segments
         let finalSource = source
         let finalBytes = audioBytes
         let stored = await Task.detached(priority: .utility) {
-            let ads = TranscriptAnalysis.ads(in: finalSegments, duration: duration)
-            let chapters = TranscriptAnalysis.chapters(from: finalSegments, duration: duration, ads: ads)
+            let ads = TranscriptAnalysis.ads(in: finalSegments, duration: length)
+            let chapters = TranscriptAnalysis.chapters(from: finalSegments, duration: length, ads: ads)
             let transcript = StoredTranscript(key: key, source: finalSource, created: Date(), episodeTitle: titles.0,
                                               showTitle: titles.1, segments: finalSegments, ads: ads, chapters: chapters,
                                               analysisVersion: TranscriptAnalysis.version, audioBytes: finalBytes)
@@ -692,7 +695,7 @@ final class Transcriber {
         savedCount += 1
         TranscriptSearch.shared.invalidate()
         engine?.transcriptSaved(stored)
-        if let context = container?.mainContext { BookmarkQuotes.fill(from: stored, duration: duration, context: context) }
+        if let context = container?.mainContext { BookmarkQuotes.fill(from: stored, duration: length, context: context) }
         if let episode = self.episode(key), AdMode.effective(for: episode.podcast) != .keep {
             AdMatcher.shared.schedule([episode])
         }
@@ -762,11 +765,13 @@ final class Transcriber {
 // MARK: Transcript search
 
 struct TranscriptHit: Identifiable, Hashable, Sendable {
-    var id: String { key + "@\(Int(time))" }
+    var id: String { key + "@\(line)" }
     var key: String
     var episodeTitle: String
     var showTitle: String
     var time: Double
+    /// Which line it is. Transcripts without times would otherwise have every match at 0:00.
+    var line: Int
     var snippet: String
 }
 
@@ -825,7 +830,7 @@ actor TranscriptIndex {
                 if lower > text.startIndex { snippet = "…" + snippet }
                 if upper < text.endIndex { snippet += "…" }
                 hits.append(TranscriptHit(key: entry.key, episodeTitle: entry.episode, showTitle: entry.show,
-                                          time: max(segment.start, 0), snippet: snippet))
+                                          time: max(segment.start, 0), line: index, snippet: snippet))
                 perEpisode += 1
                 if perEpisode >= 3 { break }
             }

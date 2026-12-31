@@ -35,6 +35,9 @@ struct BookState: Codable, Sendable {
         var time: Double
         var note: String
         var createdAt: Date
+        // Added in 0.14.
+        var quote: String?
+        var wantsQuote: Bool?
     }
 
     var feedURL: String
@@ -56,6 +59,13 @@ struct BookState: Codable, Sendable {
     var lastPlayedAt: Date?
     var skippedChapters: String
     var marks: [Mark]
+    // Added in 0.14.
+    var effectsOverride: Bool?
+    var trimLevel: Int?
+    var volumeBoost: Bool?
+    var customArtwork: Bool?
+    /// Only while a book waits for its audio: its cover.
+    var cover: Data?
 
     /// The same book added again: same files, or same title and length.
     func matches(title other: String, duration length: Double, fileNames names: [String]) -> Bool {
@@ -93,7 +103,15 @@ enum BookMemory {
         let books = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { $0.isAudiobook }))) ?? []
         let states = books.compactMap { state(of: $0, context: context) }
         // Still waiting for their audio, so the next backup has to carry them too.
-        return states + waiting().filter { old in !states.contains { $0.feedURL == old.feedURL } }
+        return states + waiting().filter { old in !states.contains { $0.feedURL == old.feedURL } }.map {
+            var state = $0
+            state.cover = nil
+            return state
+        }
+    }
+
+    static func waitingCovers() -> [String: Data] {
+        Dictionary(waiting().compactMap { state in state.cover.map { (state.feedURL, $0) } }, uniquingKeysWith: { a, _ in a })
     }
 
     private static func names(_ episode: Episode) -> [String] {
@@ -110,13 +128,21 @@ enum BookMemory {
                          duration: episode.duration, fileNames: names(episode), position: episode.position,
                          isPlayed: episode.isPlayed, isStarred: episode.isStarred, lastPlayedAt: episode.lastPlayedAt,
                          skippedChapters: episode.skippedChapters,
-                         marks: marks.map { .init(time: $0.time, note: $0.note, createdAt: $0.createdAt) })
+                         marks: marks.map { .init(time: $0.time, note: $0.note, createdAt: $0.createdAt, quote: $0.quote,
+                                                  wantsQuote: $0.wantsQuote) },
+                         effectsOverride: book.effectsOverride, trimLevel: book.trimLevel, volumeBoost: book.volumeBoost,
+                         customArtwork: book.customArtworkFile != nil)
     }
 
     /// Puts progress and notes back on books already here, and keeps the rest until their audio is added.
-    static func restore(_ states: [BookState], context: ModelContext) -> (restored: Int, waiting: Int) {
+    static func restore(_ saved: [BookState], covers: [String: Data] = [:], context: ModelContext) -> (restored: Int, waiting: Int) {
         let books = (try? context.fetch(FetchDescriptor<Podcast>(predicate: #Predicate { $0.isAudiobook }))) ?? []
         var left: [BookState] = []
+        let states = saved.map { state in
+            var state = state
+            state.cover = covers[state.feedURL]
+            return state
+        }
         for state in states {
             let match = books.first { $0.feedURL == state.feedURL } ?? books.first { book in
                 guard let episode = book.episodes.first else { return false }
@@ -154,6 +180,19 @@ enum BookMemory {
         book.customTitle = book.customTitle ?? state.customTitle
         book.customSpeed = book.customSpeed ?? state.customSpeed
         book.customTintHex = book.customTintHex ?? state.customTintHex
+        if state.effectsOverride == true, !book.effectsOverride {
+            book.effectsOverride = true
+            book.trimLevel = state.trimLevel ?? 0
+            book.volumeBoost = state.volumeBoost ?? false
+        }
+        if let cover = state.cover, book.customArtworkFile == nil {
+            // Your own picture goes back as yours. A looked-up cover only fills in for a book whose files have none.
+            if state.customArtwork == true {
+                book.customArtworkFile = BackupPicture.save(cover)
+            } else if book.artworkURL == nil, let name = BackupPicture.save(cover) {
+                book.artworkURL = ArtworkFiles.directory.appendingPathComponent(name).absoluteString
+            }
+        }
         // Whichever side was listened to more recently.
         if (episode.lastPlayedAt ?? .distantPast) <= (state.lastPlayedAt ?? .distantPast) {
             episode.position = state.position
@@ -168,6 +207,8 @@ enum BookMemory {
             let bookmark = Bookmark(episodeKey: key, time: mark.time)
             bookmark.note = mark.note
             bookmark.createdAt = mark.createdAt
+            bookmark.quote = mark.quote ?? ""
+            bookmark.wantsQuote = mark.wantsQuote ?? true
             bookmark.episodeTitle = episode.title
             bookmark.showTitle = book.displayTitle
             context.insert(bookmark)

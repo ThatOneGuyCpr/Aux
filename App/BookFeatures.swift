@@ -386,6 +386,7 @@ struct BookGoal {
     /// Listening time on this book today.
     let today: Double
     let finished: Bool
+    let missed: Bool
 
     @MainActor
     init?(book: Podcast, engine: PlayerEngine) {
@@ -394,6 +395,7 @@ struct BookGoal {
         let calendar = Calendar.current
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: Date()), to: calendar.startOfDay(for: date)).day ?? 0
         daysLeft = max(days, 0)
+        missed = days < 0
         finished = episode.isPlayed
         let speed = Double(book.customSpeed ?? engine.bookRate)
         let length = engine.isCurrent(episode) && engine.duration > 0 ? engine.duration : episode.duration
@@ -405,6 +407,7 @@ struct BookGoal {
 
     var line: String {
         if finished { return "Finished. Goal was \(date.formatted(.dateTime.month(.abbreviated).day()))" }
+        if missed { return "Goal was \(date.formatted(.dateTime.month(.abbreviated).day())) · \(formatLength(max(perDay, 60))) left" }
         let by = "Finish by \(date.formatted(.dateTime.month(.abbreviated).day()))"
         if daysLeft == 0 && perDay > 0 { return "\(by) · \(formatLength(perDay)) to go today" }
         return "\(by) · \(formatLength(max(perDay, 60))) a day"

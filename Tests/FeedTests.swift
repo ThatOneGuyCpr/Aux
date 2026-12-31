@@ -46,6 +46,11 @@ final class FeedTests: XCTestCase {
         XCTAssertEqual(wrong, 0)
     }
 
+    func testEntitiesDecodeOnce() {
+        XCTAssertEqual("Q&amp;A &amp;lt;live&amp;gt;".strippingHTML, "Q&A &lt;live&gt;")
+        XCTAssertEqual("Tom&#39;s &quot;show&quot;".strippingHTML, "Tom's \"show\"")
+    }
+
     func testBrokenFeedKeepsWhatItRead() throws {
         let whole = feedXML(item("1", date: "Thu, 03 Dec 2026 06:30:00 GMT") + item("2", date: nil))
         let cut = whole.prefix(whole.count - 40)
