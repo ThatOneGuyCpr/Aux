@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 func makeContainer() throws -> ModelContainer {
     try ModelContainer(for: Podcast.self, Episode.self, Playlist.self, Bookmark.self,
-                       configurations: ModelConfiguration(UUID().uuidString, isStoredInMemoryOnly: true))
+                       configurations: ModelConfiguration(UUID().uuidString, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
 }
 
 func feedXML(_ items: String, title: String = "Test Show") -> Data {

@@ -42,8 +42,32 @@ osascript -e 'tell application "Simulator" to activate' -e 'delay 2' \
 sleep 12
 xcrun simctl io "$SIM" enumerate | grep -iE "class|name|size|display" | head -40
 xcrun simctl io "$SIM" screenshot --display=external "$OUT/car-home.png" || echo "no external display"
+cat > /tmp/click.swift <<'SW'
+import CoreGraphics
+import Foundation
+let a = CommandLine.arguments, p = CGPoint(x: Double(a[1])!, y: Double(a[2])!)
+for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+    usleep(120_000)
+}
+SW
+swiftc -o /tmp/click /tmp/click.swift
+# The car's screen inside its window, worked out from a picture of the desktop: 402,115 and 419 by 251 points.
+car() { # name x y (0 to 1 across the car's screen)
+  /tmp/click "$(python3 -c "print(402+419*$2)")" "$(python3 -c "print(115+251*$3)")"
+  sleep "${WAIT:-5}"
+  xcrun simctl io "$SIM" screenshot --display=external "$OUT/$1.png" >/dev/null 2>&1
+}
+xcrun simctl terminate "$SIM" $APP >/dev/null 2>&1
+SIMCTL_CHILD_AUX_SCREEN=shows xcrun simctl launch "$SIM" $APP
+sleep 8
+WAIT=8 car car-shows 0.252 0.587
+car car-new 0.42 0.09
+car car-upnext 0.62 0.09
+car car-books 0.82 0.09
+car car-row 0.5 0.45
 screencapture -x "$OUT/desktop.png" || true
-osascript -e 'tell application "System Events" to tell process "Simulator" to get {name, position, size} of every window' || true
+xcrun simctl io "$SIM" screenshot "$OUT/phone-with-car.png" >/dev/null 2>&1
 sleep 3
 python3 - <<'PY'
 import glob, json, os

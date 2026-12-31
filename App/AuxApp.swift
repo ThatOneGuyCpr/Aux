@@ -18,11 +18,14 @@ struct AuxApp: App {
         do {
             #if DEBUG
             if RunMode.usesDemoLibrary { RunMode.clearFiles() }
-            let configuration = ModelConfiguration(isStoredInMemoryOnly: RunMode.usesDemoLibrary)
+            let configuration = ModelConfiguration(isStoredInMemoryOnly: RunMode.usesDemoLibrary, groupContainer: .none, cloudKitDatabase: .none)
             container = try ModelContainer(for: Podcast.self, Episode.self, Playlist.self, Bookmark.self, configurations: configuration)
             if RunMode.usesDemoLibrary { DemoLibrary.fill(container.mainContext) }
             #else
-            container = try ModelContainer(for: Podcast.self, Episode.self, Playlist.self, Bookmark.self)
+            // Left to itself, SwiftData sees the iCloud permission and tries to sync the whole library its own way,
+            // which these models can't do: Aux won't open. CloudSync does the syncing.
+            container = try ModelContainer(for: Podcast.self, Episode.self, Playlist.self, Bookmark.self,
+                                           configurations: ModelConfiguration(groupContainer: .none, cloudKitDatabase: .none))
             #endif
         } catch {
             AuxLog.error("Couldn't open the library", error)
