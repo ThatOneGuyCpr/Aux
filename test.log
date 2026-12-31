@@ -1,0 +1,385 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Aux.xcodeproj -scheme Aux -destination id=DB08AE1A-D7E2-463C-83A7-78FF7C255904 -derivedDataPath dd CODE_SIGNING_ALLOWED=NO "-only-testing:AuxTests"
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+2026-12-31 12:08:17.753457+0000 Aux[22993:72905] [Core] {"msg":"file does not exist... clearing", "file":/Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.4.simruntime/Contents/Resources/RuntimeRoot/private/var/Managed Preferences/kCFPreferencesCurrentUser/com.apple.CoreMotion.plist, "error":Error Domain=NSCocoaErrorDomain Code=260 "The file “com.apple.CoreMotion.plist” couldn’t be opened because there is no such file." UserInfo={NSFilePath=/Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.4.simruntime/Contents/Resources/RuntimeRoot/private/var/Managed Preferences/kCFPreferencesCurrentUser/com.apple.CoreMotion.plist, NSURL=file:///Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS%2026.4.simruntime/Contents/Resources/RuntimeRoot/private/var/Managed%20Preferences/kCFPreferencesCurrentUser/com.apple.CoreMotion.plist, NSUnderlyingError=0x600000c215c0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}}
+2026-12-31 12:08:25.176246+0000 Aux[22993:72957] [plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0x60000031f5c0> F8BB1C28-BAE8-11D6-9C31-00039315CD46
+2026-12-31 12:08:25.219494+0000 Aux[22993:72958] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-31 12:08:25.758225+0000 Aux[22993:73265] [AQ]        LoudnessManager.mm:1755  ReadPListFile: unable to open stream for LoudnessManager plist
+2026-12-31 12:08:25.758765+0000 Aux[22993:73265] [AQ]        LoudnessManager.mm:1261  GetHardwarePlatformKey: cannot get acoustic ID
+2026-12-31 12:08:25.759249+0000 Aux[22993:73265] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:08:25.759671+0000 Aux[22993:73265] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:08:25.772529+0000 Aux[22993:73265] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:08:27.271416+0000 Aux[22993:73265] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:08:29.219014+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:08:29.900711+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:08:30.350550+0000 Aux[22993:72958] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-31 12:08:31.151800+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:08:31.330106+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:08:32.315724+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:08:33.061927+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+Test Suite 'All tests' started at 2026-12-31 12:08:34.944.
+Test Suite 'AuxTests.xctest' started at 2026-12-31 12:08:34.947.
+Test Suite 'BackupTests' started at 2026-12-31 12:08:34.948.
+Test Case '-[AuxTests.BackupTests testAudiobookPicksUpAfterReinstall]' started.
+Test Case '-[AuxTests.BackupTests testAudiobookPicksUpAfterReinstall]' passed (0.319 seconds).
+Test Case '-[AuxTests.BackupTests testRecapSurvivesNewYear]' started.
+Test Case '-[AuxTests.BackupTests testRecapSurvivesNewYear]' passed (0.009 seconds).
+Test Case '-[AuxTests.BackupTests testSettingsLeaveOutPrivateKeys]' started.
+Test Case '-[AuxTests.BackupTests testSettingsLeaveOutPrivateKeys]' passed (0.025 seconds).
+Test Case '-[AuxTests.BackupTests testStatsKeepTheFullerDay]' started.
+Test Case '-[AuxTests.BackupTests testStatsKeepTheFullerDay]' passed (0.004 seconds).
+Test Suite 'BackupTests' passed at 2026-12-31 12:08:35.313.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.358 (0.365) seconds
+Test Suite 'DownloadTests' started at 2026-12-31 12:08:35.314.
+Test Case '-[AuxTests.DownloadTests testAFewAtATime]' started.
+2026-12-31 12:08:35.730459+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:08:35.908535+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:08:36.400556+0000 Aux[22993:72943] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+2026-12-31 12:08:36.470633+0000 Aux[22993:73256] [unspecified] _container_query_get_result_at_index: error = 2→(98) NOT_CODESIGNED;
+2026-12-31 12:08:36.470905+0000 Aux[22993:73256] [unspecified] container_system_group_path_for_identifier: error = ((container_error_t)98) NOT_CODESIGNED
+2026-12-31 12:08:36.878863+0000 Aux[22993:73400] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:08:36.879273+0000 Aux[22993:73400] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:08:36.900179+0000 Aux[22993:73698] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+Test Case '-[AuxTests.DownloadTests testAFewAtATime]' passed (1.901 seconds).
+2026-12-31 12:08:38.228734+0000 Aux[22993:73698] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+Test Case '-[AuxTests.DownloadTests testBusyServerGetsAnotherTry]' started.
+2026-12-31 12:08:38.703754+0000 Aux[22993:73256] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+Test Case '-[AuxTests.DownloadTests testBusyServerGetsAnotherTry]' passed (1.210 seconds).
+Test Case '-[AuxTests.DownloadTests testDroppedConnectionPicksUpWhereItStopped]' started.
+2026-12-31 12:08:39.976327+0000 Aux[22993:73039] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+2026-12-31 12:08:40.579752+0000 Aux[22993:73256] [connection] nw_socket_handle_socket_event [C19:2] Socket SO_ERROR [54: Connection reset by peer]
+2026-12-31 12:08:40.581430+0000 Aux[22993:73256] [connection] nw_read_request_report [C19] Receive failed with error "Connection reset by peer"
+2026-12-31 12:08:40.584191+0000 Aux[22993:73256] [connection] nw_socket_output_finished [C19:2] shutdown(21, SHUT_WR) [57: Socket is not connected]
+2026-12-31 12:08:40.587466+0000 Aux[22993:73256] [Default] Task <34C3F356-C06C-4A39-A7C4-A113C0471A7E>.<1> failed strict content length check - expected: 600000, received: 300000, received (uncompressed): 0
+2026-12-31 12:08:40.596072+0000 Aux[22993:73039] [Default] Task <34C3F356-C06C-4A39-A7C4-A113C0471A7E>.<1> finished with error [-1005] Error Domain=NSURLErrorDomain Code=-1005 "The network connection was lost." UserInfo={NSURLSessionDownloadTaskResumeData={length = 8471, bytes = 0x62706c69 73743030 d4010203 04050607 ... 00000000 00002061 }, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDownloadTask <34C3F356-C06C-4A39-A7C4-A113C0471A7E>.<1>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDownloadTask <34C3F356-C06C-4A39-A7C4-A113C0471A7E>.<1>"
+), NSLocalizedDescription=The network connection was lost., NSErrorFailingURLStringKey=http://127.0.0.1:56051/cut.mp3, NSErrorFailingURLKey=http://127.0.0.1:56051/cut.mp3, NSUnderlyingError=0x600000cc55c0 {Error Domain=kCFErrorDomainCFNetwork Code=-1005 "(null)" UserInfo={NSErrorPeerAddressKey=<CFData 0x600002152030 [0x7ff8400386a8]>{length = 16, capacity = 16, bytes = 0x1002daf37f0000010000000000000000}}}}
+Test Case '-[AuxTests.DownloadTests testDroppedConnectionPicksUpWhereItStopped]' passed (1.678 seconds).
+Test Case '-[AuxTests.DownloadTests testMissingEpisodeSaysSo]' started.
+2026-12-31 12:08:41.808262+0000 Aux[22993:73256] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+2026-12-31 12:08:41.906922+0000 Aux[22993:73409] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:08:41.907594+0000 Aux[22993:73409] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:08:41.914336+0000 Aux[22993:73694] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:08:41.914758+0000 Aux[22993:73694] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+Test Case '-[AuxTests.DownloadTests testMissingEpisodeSaysSo]' passed (0.963 seconds).
+Test Case '-[AuxTests.DownloadTests testUnfinishedDownloadsStartAgain]' started.
+2026-12-31 12:08:42.646632+0000 Aux[22993:72943] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+Test Case '-[AuxTests.DownloadTests testUnfinishedDownloadsStartAgain]' passed (0.776 seconds).
+Test Case '-[AuxTests.DownloadTests testWebPageIsNotAnEpisode]' started.
+2026-12-31 12:08:42.879945+0000 Aux[22993:73400] [connection] nw_write_request_report [C26] Send failed with error "Broken pipe"
+2026-12-31 12:08:42.882322+0000 Aux[22993:73400] [connection] nw_socket_handle_socket_event [C26:1] Socket SO_ERROR [54: Connection reset by peer]
+2026-12-31 12:08:42.887240+0000 Aux[22993:73400] [connection] nw_protocol_socket_reset_linger [C26:1] setsockopt SO_LINGER failed [22: Invalid argument]
+2026-12-31 12:08:43.523894+0000 Aux[22993:73400] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+Test Case '-[AuxTests.DownloadTests testWebPageIsNotAnEpisode]' passed (0.960 seconds).
+Test Suite 'DownloadTests' passed at 2026-12-31 12:08:43.824.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 7.487 (8.510) seconds
+Test Suite 'FeedTests' started at 2026-12-31 12:08:43.825.
+Test Case '-[AuxTests.FeedTests testArchiveRulesRespectYourChoice]' started.
+Test Case '-[AuxTests.FeedTests testArchiveRulesRespectYourChoice]' passed (0.036 seconds).
+Test Case '-[AuxTests.FeedTests testBackgroundReadersLeaveTheMainThread]' started.
+Test Case '-[AuxTests.FeedTests testBackgroundReadersLeaveTheMainThread]' passed (0.049 seconds).
+Test Case '-[AuxTests.FeedTests testBigFeedLeavesTheScreenResponsive]' started.
+Longest main-thread work rereading 1,500 episodes: 0.015023912000000195s
+Test Case '-[AuxTests.FeedTests testBigFeedLeavesTheScreenResponsive]' passed (6.509 seconds).
+Test Case '-[AuxTests.FeedTests testBrokenFeedKeepsWhatItRead]' started.
+Test Case '-[AuxTests.FeedTests testBrokenFeedKeepsWhatItRead]' passed (0.008 seconds).
+Test Case '-[AuxTests.FeedTests testDates]' started.
+Test Case '-[AuxTests.FeedTests testDates]' passed (0.011 seconds).
+Test Case '-[AuxTests.FeedTests testDatesHoldUpInParallel]' started.
+Test Case '-[AuxTests.FeedTests testDatesHoldUpInParallel]' passed (0.531 seconds).
+Test Case '-[AuxTests.FeedTests testEntitiesDecodeOnce]' started.
+Test Case '-[AuxTests.FeedTests testEntitiesDecodeOnce]' passed (0.009 seconds).
+Test Case '-[AuxTests.FeedTests testLaunchCleanupKeepsWhatYouSaved]' started.
+Test Case '-[AuxTests.FeedTests testLaunchCleanupKeepsWhatYouSaved]' passed (0.098 seconds).
+Test Case '-[AuxTests.FeedTests testRefreshAddsUpdatesAndMarksNew]' started.
+Test Case '-[AuxTests.FeedTests testRefreshAddsUpdatesAndMarksNew]' passed (0.069 seconds).
+Test Suite 'FeedTests' passed at 2026-12-31 12:08:51.162.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 7.322 (7.337) seconds
+Test Suite 'MoveTests' started at 2026-12-31 12:08:51.163.
+Test Case '-[AuxTests.MoveTests testABrokenNumberDoesNotCostTheBackup]' started.
+Test Case '-[AuxTests.MoveTests testABrokenNumberDoesNotCostTheBackup]' passed (0.046 seconds).
+Test Case '-[AuxTests.MoveTests testFullLibraryMovesToANewInstall]' started.
+2026-12-31 12:08:52.788322+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:08:55.439417+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:08:55.810813+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:08:56.980116+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:09:00.049451+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:09:06.723838+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:09:06.751566+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:09:07.272360+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:09:11.603886+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+Backup of 7,200 episodes: 1146 KB in 2.57s
+2026-12-31 12:09:19.117819+0000 Aux[22993:74651] [connection] nw_socket_handle_socket_event [C29:2] Socket SO_ERROR [61: Connection refused]
+2026-12-31 12:09:19.119987+0000 Aux[22993:74651] [connection] nw_socket_handle_socket_event [C30:2] Socket SO_ERROR [61: Connection refused]
+2026-12-31 12:09:19.121711+0000 Aux[22993:74651] [connection] nw_endpoint_flow_failed_with_error [C29 127.0.0.1:9 in_progress socket-flow (satisfied (Path is satisfied), interface: lo0)] already failing, returning
+2026-12-31 12:09:19.122333+0000 Aux[22993:74651] [connection] nw_endpoint_flow_failed_with_error [C30 127.0.0.1:9 in_progress socket-flow (satisfied (Path is satisfied), interface: lo0)] already failing, returning
+2026-12-31 12:09:19.122895+0000 Aux[22993:74651] [Default] Connection 29: received failure notification
+2026-12-31 12:09:19.123163+0000 Aux[22993:74651] [Default] Connection 29: failed to connect 1:61, reason -1
+2026-12-31 12:09:19.123377+0000 Aux[22993:74651] [Default] Connection 29: encountered error(1:61)
+2026-12-31 12:09:19.124722+0000 Aux[22993:74651] [connection] nw_connection_copy_protocol_metadata_internal_block_invoke [C29] Client called nw_connection_copy_protocol_metadata_internal on unconnected nw_connection
+2026-12-31 12:09:19.125474+0000 Aux[22993:74651] [connection] nw_connection_copy_protocol_metadata_internal_block_invoke [C29] Client called nw_connection_copy_protocol_metadata_internal on unconnected nw_connection
+2026-12-31 12:09:19.125721+0000 Aux[22993:74651] [connection] nw_connection_copy_connected_local_endpoint_block_invoke [C29] Client called nw_connection_copy_connected_local_endpoint on unconnected nw_connection
+2026-12-31 12:09:19.125954+0000 Aux[22993:74651] [connection] nw_connection_copy_connected_remote_endpoint_block_invoke [C29] Client called nw_connection_copy_connected_remote_endpoint on unconnected nw_connection
+2026-12-31 12:09:19.130339+0000 Aux[22993:74651] [Default] Connection 30: received failure notification
+2026-12-31 12:09:19.130834+0000 Aux[22993:74651] [Default] Connection 30: failed to connect 1:61, reason -1
+2026-12-31 12:09:19.131520+0000 Aux[22993:74651] [Default] Connection 30: encountered error(1:61)
+2026-12-31 12:09:19.133265+0000 Aux[22993:74651] [connection] nw_connection_copy_protocol_metadata_internal_block_invoke [C30] Client called nw_connection_copy_protocol_metadata_internal on unconnected nw_connection
+2026-12-31 12:09:19.133608+0000 Aux[22993:74651] [connection] nw_connection_copy_protocol_metadata_internal_block_invoke [C30] Client called nw_connection_copy_protocol_metadata_internal on unconnected nw_connection
+2026-12-31 12:09:19.134269+0000 Aux[22993:74651] [connection] nw_connection_copy_connected_local_endpoint_block_invoke [C30] Client called nw_connection_copy_connected_local_endpoint on unconnected nw_connection
+2026-12-31 12:09:19.134583+0000 Aux[22993:74651] [connection] nw_connection_copy_connected_remote_endpoint_block_invoke [C30] Client called nw_connection_copy_connected_remote_endpoint on unconnected nw_connection
+2026-12-31 12:09:19.136884+0000 Aux[22993:74651] [Default] Task <C500FCB2-22EF-4D03-958A-AEAC72D4AA3B>.<1> HTTP load failed, 0/0 bytes (error code: -1004 [1:61])
+20262026-12-31 12:09:19.137890+0000 Aux[22993:74650] [Default] Task <C500FCB2-22EF-4D03-958A-AEAC72D4AA3B>.<1> finished with error [-1004] Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x600000dae4f0 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <C500FCB2-22EF-4D03-958A-AEAC72D4AA3B>.<1>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <C500FCB2-22EF-4D03-958A-AEAC72D4AA3B>.<1>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:9/feed57, NSErrorFailingURLKey=http://127.0.0.1:9/feed57, _kCFStreamErrorDomainKey=1}
+-12-31 12:09:19.137214+0000 Aux[22993:74651] [Default] Task <B172587A-C3B1-4BDB-A1CB-6463E8250363>.<2> HTTP load failed, 0/0 bytes (error code: -1004 [1:61])
+2026-12-31 12:09:19.144996+0000 Aux[22993:75659] [Default] Task <B172587A-C3B1-4BDB-A1CB-6463E8250363>.<2> finished with error [-1004] Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x600000daecd0 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <B172587A-C3B1-4BDB-A1CB-6463E8250363>.<2>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <B172587A-C3B1-4BDB-A1CB-6463E8250363>.<2>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:9/feed58, NSErrorFailingURLKey=http://127.0.0.1:9/feed58, _kCFStreamErrorDomainKey=1}
+2026-12-31 12:09:19.469682+0000 Aux[22993:74650] [connection] nw_socket_handle_socket_event [C31:2] Socket SO_ERROR [61: Connection refused]
+2026-12-31 12:09:19.470142+0000 Aux[22993:74650] [connection] nw_endpoint_flow_failed_with_error [C31 127.0.0.1:9 in_progress socket-flow (satisfied (Path is satisfied), interface: lo0)] already failing, returning
+2026-12-31 12:09:19.472357+0000 Aux[22993:74650] [Default] Connection 31: received failure notification
+2026-12-31 12:09:19.472662+0000 Aux[22993:74650] [Default] Connection 31: failed to connect 1:61, reason -1
+2026-12-31 12:09:19.472871+0000 Aux[22993:74650] [Default] Connection 31: encountered error(1:61)
+2026-12-31 12:09:19.475233+0000 Aux[22993:74650] [connection] nw_connection_copy_protocol_metadata_internal_block_invoke [C31] Client called nw_connection_copy_protocol_metadata_internal on unconnected nw_connection
+2026-12-31 12:09:19.475825+0000 Aux[22993:74650] [connection] nw_connection_copy_protocol_metadata_internal_block_invoke [C31] Client called nw_connection_copy_protocol_metadata_internal on unconnected nw_connection
+2026-12-31 12:09:19.476187+0000 Aux[22993:74650] [connection] nw_connection_copy_connected_local_endpoint_block_invoke [C31] Client called nw_connection_copy_connected_local_endpoint on unconnected nw_connection
+2026-12-31 12:09:19.476515+0000 Aux[22993:74650] [connection] nw_connection_copy_connected_remote_endpoint_block_invoke [C31] Client called nw_connection_copy_connected_remote_endpoint on unconnected nw_connection
+2026-12-31 12:09:19.481203+0000 Aux[22993:74650] [Default] Task <A0D5382D-C62D-4F3E-90AD-E176E1F85554>.<3> HTTP load failed, 0/0 bytes (error code: -1004 [1:61])
+2026-12-31 12:09:19.482896+0000 Aux[22993:74650] [Default] Task <A0D5382D-C62D-4F3E-90AD-E176E1F85554>.<3> finished with error [-1004] Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x600000d94780 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <A0D5382D-C62D-4F3E-90AD-E176E1F85554>.<3>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <A0D5382D-C62D-4F3E-90AD-E176E1F85554>.<3>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:9/feed59, NSErrorFailingURLKey=http://127.0.0.1:9/feed59, _kCFStreamErrorDomainKey=1}
+2026-12-31 12:09:41.280176+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+Restore took 25.20s: Restored 52 shows and progress on 3916 episodes. 3 feeds couldn't be loaded; your place is kept and Aux will try again. Add your audiobook again from Files to pick up where you left off.
+Test Case '-[AuxTests.MoveTests testFullLibraryMovesToANewInstall]' passed (70.960 seconds).
+Test Case '-[AuxTests.MoveTests testOlderBackupsStillRestore]' started.
+2026-12-31 12:10:02.267192+0000 Aux[22993:74650] [connection] nw_socket_handle_socket_event [C32:2] Socket SO_ERROR [61: Connection refused]
+2026-12-31 12:10:02.267674+0000 Aux[22993:74650] [connection] nw_endpoint_flow_failed_with_error [C32 127.0.0.1:9 in_progress socket-flow (satisfied (Path is satisfied), interface: lo0)] already failing, returning
+2026-12-31 12:10:02.268150+0000 Aux[22993:74650] [Default] Connection 32: received failure notification
+2026-12-31 12:10:02.268400+0000 Aux[22993:74650] [Default] Connection 32: failed to connect 1:61, reason -1
+2026-12-31 12:10:02.268610+0000 Aux[22993:74650] [Default] Connection 32: encountered error(1:61)
+2026-12-31 12:10:02.269024+0000 Aux[22993:74650] [connection] nw_connection_copy_protocol_metadata_internal_block_invoke [C32] Client called nw_connection_copy_protocol_metadata_internal on unconnected nw_connection
+2026-12-31 12:10:02.269253+0000 Aux[22993:74650] [connection] nw_connection_copy_protocol_metadata_internal_block_invoke [C32] Client called nw_connection_copy_protocol_metadata_internal on unconnected nw_connection
+2026-12-31 12:10:02.269458+0000 Aux[22993:74650] [connection] nw_connection_copy_connected_local_endpoint_block_invoke [C32] Client called nw_connection_copy_connected_local_endpoint on unconnected nw_connection
+2026-12-31 12:10:02.269709+0000 Aux[22993:74650] [connection] nw_connection_copy_connected_remote_endpoint_block_invoke [C32] Client called nw_connection_copy_connected_remote_endpoint on unconnected nw_connection
+2026-12-31 12:10:02.270945+0000 Aux[22993:74650] [Default] Task <4411B7CA-949D-4A9C-8C7E-203AB0470CC0>.<4> HTTP load failed, 0/0 bytes (error code: -1004 [1:61])
+2026-12-31 12:10:02.274065+0000 Aux[22993:74650] [Default] Task <4411B7CA-949D-4A9C-8C7E-203AB0470CC0>.<4> finished with error [-1004] Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x600000f04390 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <4411B7CA-949D-4A9C-8C7E-203AB0470CC0>.<4>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <4411B7CA-949D-4A9C-8C7E-203AB0470CC0>.<4>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:9/old, NSErrorFailingURLKey=http://127.0.0.1:9/old, _kCFStreamErrorDomainKey=1}
+Test Case '-[AuxTests.MoveTests testOlderBackupsStillRestore]' passed (0.129 seconds).
+Test Suite 'MoveTests' passed at 2026-12-31 12:10:02.308.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 71.135 (71.145) seconds
+Test Suite 'PlaybackTests' started at 2026-12-31 12:10:02.310.
+Test Case '-[AuxTests.PlaybackTests testCallWhilePausedStaysPaused]' started.
+2026-12-31 12:10:03.976384+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:10:08.075162+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:10:08.939378+0000 Aux[22993:80097] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:08.939768+0000 Aux[22993:80097] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:08.945474+0000 Aux[22993:80097] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:08.950727+0000 Aux[22993:80097] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:09.003456+0000 Aux[22993:80094] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:09.577518+0000 Aux[22993:80085] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testCallWhilePausedStaysPaused]' passed (7.781 seconds).
+2026-12-31 12:10:10.094564+0000 Aux[22993:79976] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testCallWhilePlayingResumes]' started.
+2026-12-31 12:10:10.097520+0000 Aux[22993:80088] [player] <<<< Async >>>> signalled err=-12785 at <>:3934
+2026-12-31 12:10:10.115750+0000 Aux[22993:80087] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-31 12:10:10.115941+0000 Aux[22993:79976] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:10.209988+0000 Aux[22993:80085] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:10.210940+0000 Aux[22993:80085] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:10.217325+0000 Aux[22993:80085] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:10.224994+0000 Aux[22993:80085] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:10.280273+0000 Aux[22993:80093] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:10.854400+0000 Aux[22993:80093] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:10.869605+0000 Aux[22993:80093] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testCallWhilePlayingResumes]' passed (1.742 seconds).
+Test Case '-[AuxTests.PlaybackTests testChapterEndMath]' started.
+2026-12-31 12:10:11.864613+0000 Aux[22993:80097] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:11.868426+0000 Aux[22993:79976] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:11.881238+0000 Aux[22993:79976] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testChapterEndMath]' passed (0.064 seconds).
+Test Case '-[AuxTests.PlaybackTests testEndOfChapterStopsAndRestoresVolume]' started.
+2026-12-31 12:10:11.985220+0000 Aux[22993:79975] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:11.985508+0000 Aux[22993:79975] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:11.990511+0000 Aux[22993:79975] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:11.993832+0000 Aux[22993:79975] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:12.032512+0000 Aux[22993:80093] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:15.104124+0000 Aux[22993:80093] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testEndOfChapterStopsAndRestoresVolume]' passed (3.210 seconds).
+Test Case '-[AuxTests.PlaybackTests testEpisodeWithNoAudioStopsTheLastOne]' started.
+2026-12-31 12:10:15.115219+0000 Aux[22993:79976] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:15.130217+0000 Aux[22993:79976] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:15.173417+0000 Aux[22993:80354] [player] <<<< Async >>>> signalled err=-12785 at <>:3925
+2026-12-31 12:10:15.215762+0000 Aux[22993:80094] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:15.216286+0000 Aux[22993:80094] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:15.221991+0000 Aux[22993:80094] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:15.226061+0000 Aux[22993:80094] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:15.274004+0000 Aux[22993:80695] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:15.858336+0000 Aux[22993:80093] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:15.862819+0000 Aux[22993:79976] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:15.875802+0000 Aux[22993:79976] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testEpisodeWithNoAudioStopsTheLastOne]' passed (1.236 seconds).
+Test Case '-[AuxTests.PlaybackTests testExpiredSleepTimerDoesNotStopTheNextSession]' started.
+2026-12-31 12:10:16.453306+0000 Aux[22993:80695] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:16.453669+0000 Aux[22993:80695] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:16.459260+0000 Aux[22993:80695] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:16.463030+0000 Aux[22993:80695] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:16.502515+0000 Aux[22993:79975] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:17.077458+0000 Aux[22993:80695] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:17.210031+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:10:17.718879+0000 Aux[22993:80695] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testExpiredSleepTimerDoesNotStopTheNextSession]' passed (2.865 seconds).
+Test Case '-[AuxTests.PlaybackTests testMarkPlayedUndoPutsYouBack]' started.
+2026-12-31 12:10:19.246885+0000 Aux[22993:80096] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:19.249485+0000 Aux[22993:79976] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:19.263224+0000 Aux[22993:79976] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:19.336458+0000 Aux[22993:79975] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:19.336935+0000 Aux[22993:79975] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:19.343280+0000 Aux[22993:79975] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:19.350972+0000 Aux[22993:79975] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:19.404100+0000 Aux[22993:80695] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:19.990041+0000 Aux[22993:80094] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testMarkPlayedUndoPutsYouBack]' passed (0.788 seconds).
+2026-12-31 12:10:20.008812+0000 Aux[22993:81169] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testMissingDownloadFallsBackToStreaming]' started.
+2026-12-31 12:10:20.029576+0000 Aux[22993:80285] [] (Fig) signalled err=-12785 at <>:1469
+2026-12-31 12:10:20.030474+0000 Aux[22993:81169] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testMissingDownloadFallsBackToStreaming]' passed (0.097 seconds).
+Test Case '-[AuxTests.PlaybackTests testMovingOnNearTheEndFinishesIt]' started.
+2026-12-31 12:10:20.174593+0000 Aux[22993:80823] [Default] Connection 33: received failure notification
+2026-12-31 12:10:20.175242+0000 Aux[22993:80823] [Default] Connection 33: failed to connect 12:8, reason -1
+2026-12-31 12:10:20.175709+0000 Aux[22993:80823] [Default] Connection 33: encountered error(12:8)
+2026-12-31 12:10:20.182072+0000 Aux[22993:80823] [Default] Task <5494B1B6-B4B6-44A2-B8C1-1F39E091A17B>.<1> HTTP load failed, 0/0 bytes (error code: -1003 [12:8])
+2026-12-31 12:10:20.183725+0000 Aux[22993:80354] [Default] Task <5494B1B6-B4B6-44A2-B8C1-1F39E091A17B>.<1> finished with error [-1003] Error Domain=NSURLErrorDomain Code=-1003 "A server with the specified hostname could not be found." UserInfo={_kCFStreamErrorCodeKey=8, NSUnderlyingError=0x600000e2ac40 {Error Domain=kCFErrorDomainCFNetwork Code=-1003 "(null)" UserInfo={_kCFStreamErrorDomainKey=12, _kCFStreamErrorCodeKey=8, _NSURLErrorNWResolutionReportKey=Resolved 0 endpoints in 41ms using unknown from cache, _NSURLErrorNWPathKey=satisfied (Path is satisfied), interface: en0}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <5494B1B6-B4B6-44A2-B8C1-1F39E091A17B>.<1>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <5494B1B6-B4B6-44A2-B8C1-1F39E091A17B>.<1>"
+), NSLocalizedDescription=A server with the specified hostname could not be found., NSErrorFailingURLStringKey=https://x.invalid/lost.mp3, NSErrorFailingURLKey=https://x.invalid/lost.mp3, _kCFStreamErrorDomainKey=12}
+2026-12-31 12:10:20.186120+0000 Aux[22993:80823] [] HTTPRequest signalled err=-1003 at <>:1472
+2026-12-31 12:10:20.329193+0000 Aux[22993:80695] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:20.330977+0000 Aux[22993:80695] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:20.341464+0000 Aux[22993:80695] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:20.350562+0000 Aux[22993:80695] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:20.408351+0000 Aux[22993:80093] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testMovingOnNearTheEndFinishesIt]' passed (0.867 seconds).
+Test Case '-[AuxTests.PlaybackTests testNotAnAdGoesBackAndSticks]' started.
+2026-12-31 12:10:20.991763+0000 Aux[22993:80354] [Default] Connection 34: received failure notification
+2026-12-31 12:10:20.992096+0000 Aux[22993:80354] [Default] Connection 34: failed to connect 12:8, reason -1
+2026-12-31 12:10:20.992377+0000 Aux[22993:80354] [Default] Connection 34: encountered error(12:8)
+2026-12-31 12:10:20.993959+0000 Aux[22993:80354] [Default] Task <F70F532B-A787-43EF-B615-E669F76DC636>.<2> HTTP load failed, 0/0 bytes (error code: -1003 [12:8])
+2026-12-31 12:10:20.994741+0000 Aux[22993:80689] [Default] Task <F70F532B-A787-43EF-B615-E669F76DC636>.<2> finished with error [-1003] Error Domain=NSURLErrorDomain Code=-1003 "A server with the specified hostname could not be found." UserInfo={_kCFStreamErrorCodeKey=8, NSUnderlyingError=0x600000e70db0 {Error Domain=kCFErrorDomainCFNetwork Code=-1003 "(null)" UserInfo={_kCFStreamErrorDomainKey=12, _kCFStreamErrorCodeKey=8, _NSURLErrorNWResolutionReportKey=Resolved 0 endpoints in 9ms using unknown from cache, _NSURLErrorNWPathKey=satisfied (Path is satisfied), interface: en0}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <F70F532B-A787-43EF-B615-E669F76DC636>.<2>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <F70F532B-A787-43EF-B615-E669F76DC636>.<2>"
+), NSLocalizedDescription=A server with the specified hostname could not be found., NSErrorFailingURLStringKey=https://x.invalid/other.mp3, NSErrorFailingURLKey=https://x.invalid/other.mp3, _kCFStreamErrorDomainKey=12}
+2026-12-31 12:10:20.995438+0000 Aux[22993:80689] [] HTTPRequest signalled err=-1003 at <>:1472
+2026-12-31 12:10:21.002948+0000 Aux[22993:81169] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:21.003849+0000 Aux[22993:80093] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:21.017506+0000 Aux[22993:81169] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:21.097087+0000 Aux[22993:79975] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:21.097597+0000 Aux[22993:79975] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:21.103637+0000 Aux[22993:79975] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:21.111833+0000 Aux[22993:79975] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:21.155732+0000 Aux[22993:80096] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:23.237378+0000 Aux[22993:80096] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:23.279851+0000 Aux[22993:79975] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:24.666547+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+Test Case '-[AuxTests.PlaybackTests testNotAnAdGoesBackAndSticks]' passed (4.729 seconds).
+Test Case '-[AuxTests.PlaybackTests testOneClosedInItsLastSecondsIsNotBroughtBack]' started.
+2026-12-31 12:10:25.742484+0000 Aux[22993:79975] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:25.746448+0000 Aux[22993:81169] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:25.758162+0000 Aux[22993:81169] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testOneClosedInItsLastSecondsIsNotBroughtBack]' passed (0.086 seconds).
+2026-12-31 12:10:25.795963+0000 Aux[22993:75659] [Default] Connection 35: received failure notification
+2026-12-31 12:10:25.796170+0000 Aux[22993:75659] [Default] Connection 35: failed to connect 12:8, reason -1
+2026-12-31 12:10:25.796350+0000 Aux[22993:75659] [Default] Connection 35: encountered error(12:8)
+Test Case '-[AuxTests.PlaybackTests testPausingNearTheEndKeepsYourPlace]' started.
+2026-12-31 12:10:25.797635+0000 Aux[22993:75659] [Default] Task <32B7A717-80E2-422D-A36F-6348D7979BD7>.<3> HTTP load failed, 0/0 bytes (error code: -1003 [12:8])
+2026-12-31 12:10:25.798449+0000 Aux[22993:80088] [Default] Task <32B7A717-80E2-422D-A36F-6348D7979BD7>.<3> finished with error [-1003] Error Domain=NSURLErrorDomain Code=-1003 "A server with the specified hostname could not be found." UserInfo={_kCFStreamErrorCodeKey=8, NSUnderlyingError=0x600000dda310 {Error Domain=kCFErrorDomainCFNetwork Code=-1003 "(null)" UserInfo={_kCFStreamErrorDomainKey=12, _kCFStreamErrorCodeKey=8, _NSURLErrorNWResolutionReportKey=Resolved 0 endpoints in 2ms using unknown from cache, _NSURLErrorNWPathKey=satisfied (Path is satisfied), interface: en0}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <32B7A717-80E2-422D-A36F-6348D7979BD7>.<3>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <32B7A717-80E2-422D-A36F-6348D7979BD7>.<3>"
+), NSLocalizedDescription=A server with the specified hostname could not be found., NSErrorFailingURLStringKey=https://x.invalid/earlier.mp3, NSErrorFailingURLKey=https://x.invalid/earlier.mp3, _kCFStreamErrorDomainKey=12}
+2026-12-31 12:10:25.801308+0000 Aux[22993:80088] [] HTTPRequest signalled err=-1003 at <>:1472
+2026-12-31 12:10:25.939718+0000 Aux[22993:80695] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:25.940598+0000 Aux[22993:80695] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:25.947354+0000 Aux[22993:80695] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:25.957651+0000 Aux[22993:80695] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:26.003735+0000 Aux[22993:80094] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:26.578426+0000 Aux[22993:80094] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:26.605295+0000 Aux[22993:80094] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testPausingNearTheEndKeepsYourPlace]' passed (1.814 seconds).
+Test Case '-[AuxTests.PlaybackTests testPlayButtonFlipsAtOnce]' started.
+2026-12-31 12:10:27.646545+0000 Aux[22993:80695] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:27.649182+0000 Aux[22993:81169] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:27.662723+0000 Aux[22993:81169] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:27.727723+0000 Aux[22993:80094] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:27.729196+0000 Aux[22993:80094] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:27.735058+0000 Aux[22993:80094] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:27.748388+0000 Aux[22993:80094] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:27.790524+0000 Aux[22993:80094] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:28.378325+0000 Aux[22993:80094] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:28.406011+0000 Aux[22993:80094] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testPlayButtonFlipsAtOnce]' passed (1.436 seconds).
+Test Case '-[AuxTests.PlaybackTests testRemovedDownloadStaysRemoved]' started.
+2026-12-31 12:10:29.075165+0000 Aux[22993:81327] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:29.079445+0000 Aux[22993:81169] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:29.090677+0000 Aux[22993:81169] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testRemovedDownloadStaysRemoved]' passed (0.125 seconds).
+Test Case '-[AuxTests.PlaybackTests testSeekDoesNotJumpBack]' started.
+2026-12-31 12:10:29.208579+0000 Aux[22993:73276] [AMCP]          HALC_ProxyIOContext.cpp:1623  HALC_ProxyIOContext::IOWorkLoop: skipping cycle due to overload
+2026-12-31 12:10:29.517117+0000 Aux[22993:79975] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:29.517677+0000 Aux[22993:79975] [AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 12:10:29.523444+0000 Aux[22993:79975] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:29.527510+0000 Aux[22993:79975] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:29.572162+0000 Aux[22993:80096] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:30.114477+0000 Aux[22993:80096] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:30.244086+0000 Aux[22993:80096] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testSeekDoesNotJumpBack]' passed (2.452 seconds).
+Test Case '-[AuxTests.PlaybackTests testUndoingAnArchiveKeepsItOutOfTheArchive]' started.
+2026-12-31 12:10:31.656696+0000 Aux[22993:80695] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:31.660788+0000 Aux[22993:82176] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+2026-12-31 12:10:31.673229+0000 Aux[22993:82176] [player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10121
+Test Case '-[AuxTests.PlaybackTests testUndoingAnArchiveKeepsItOutOfTheArchive]' passed (0.061 seconds).
+Test Suite 'PlaybackTests' passed at 2026-12-31 12:10:31.691.
+	 Executed 16 tests, with 0 failures (0 unexpected) in 29.353 (29.381) seconds
+Test Suite 'QuoteTests' started at 2026-12-31 12:10:31.692.
+Test Case '-[AuxTests.QuoteTests testBookmarkGrabsWhatWasJustSaid]' started.
+Test Case '-[AuxTests.QuoteTests testBookmarkGrabsWhatWasJustSaid]' passed (0.004 seconds).
+Test Case '-[AuxTests.QuoteTests testNewEpisodesJoinUpNextInOrder]' started.
+Test Case '-[AuxTests.QuoteTests testNewEpisodesJoinUpNextInOrder]' passed (0.055 seconds).
+Test Case '-[AuxTests.QuoteTests testNotAnAdRanges]' started.
+Test Case '-[AuxTests.QuoteTests testNotAnAdRanges]' passed (0.003 seconds).
+Test Case '-[AuxTests.QuoteTests testOldBookmarksGetTheirWords]' started.
+Test Case '-[AuxTests.QuoteTests testOldBookmarksGetTheirWords]' passed (0.033 seconds).
+Test Case '-[AuxTests.QuoteTests testSentencesSplitAndJoin]' started.
+Test Case '-[AuxTests.QuoteTests testSentencesSplitAndJoin]' passed (0.003 seconds).
+Test Case '-[AuxTests.QuoteTests testSpeakersAreNamedOnlyWhenThereAreSeveral]' started.
+Test Case '-[AuxTests.QuoteTests testSpeakersAreNamedOnlyWhenThereAreSeveral]' passed (0.004 seconds).
+Test Case '-[AuxTests.QuoteTests testSpeedsStayOnTenths]' started.
+Test Case '-[AuxTests.QuoteTests testSpeedsStayOnTenths]' passed (0.003 seconds).
+Test Suite 'QuoteTests' passed at 2026-12-31 12:10:31.814.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.104 (0.122) seconds
+Test Suite 'TranscriptTests' started at 2026-12-31 12:10:31.814.
+Test Case '-[AuxTests.TranscriptTests testBackToBackReads]' started.
+Test Case '-[AuxTests.TranscriptTests testBackToBackReads]' passed (0.015 seconds).
+Test Case '-[AuxTests.TranscriptTests testOrdinaryTalkIsNotAnAd]' started.
+Test Case '-[AuxTests.TranscriptTests testOrdinaryTalkIsNotAnAd]' passed (0.007 seconds).
+Test Case '-[AuxTests.TranscriptTests testSearchCrossesLines]' started.
+Test Case '-[AuxTests.TranscriptTests testSearchCrossesLines]' passed (0.013 seconds).
+Test Case '-[AuxTests.TranscriptTests testSeriesFromTitles]' started.
+Test Case '-[AuxTests.TranscriptTests testSeriesFromTitles]' passed (0.003 seconds).
+Test Case '-[AuxTests.TranscriptTests testTranscriptMustMatchTheAudio]' started.
+Test Case '-[AuxTests.TranscriptTests testTranscriptMustMatchTheAudio]' passed (0.004 seconds).
+Test Suite 'TranscriptTests' passed at 2026-12-31 12:10:31.903.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.042 (0.089) seconds
+Test Suite 'AuxTests.xctest' passed at 2026-12-31 12:10:31.904.
+	 Executed 50 tests, with 0 failures (0 unexpected) in 115.800 (116.957) seconds
+Test Suite 'All tests' passed at 2026-12-31 12:10:31.922.
+	 Executed 50 tests, with 0 failures (0 unexpected) in 115.800 (116.978) seconds
+2026-12-31 12:10:34.242 xcodebuild[19853:60593] [MT] IDETestOperationsObserverDebug: 263.874 elapsed -- Testing started completed.
+2026-12-31 12:10:34.242 xcodebuild[19853:60593] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 12:10:34.242 xcodebuild[19853:60593] [MT] IDETestOperationsObserverDebug: 263.874 sec, +263.874 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Aux/Aux/dd/Logs/Test/Test-Aux-2026.12.31_12-05-55-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
