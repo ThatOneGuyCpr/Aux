@@ -74,6 +74,8 @@ extension PlayerEngine {
         }
         repeatRanges = repeats.flatMap { sameCopy($0.audioBytes) ? $0.ranges : nil } ?? []
         applyTranscript(stored)
+        // Bookmarks made before the transcript was ready get their words now.
+        if transcriptTrusted, let stored { BookmarkQuotes.fill(from: stored, duration: max(duration, episode.duration), context: context) }
     }
 
     /// Called when audio matching finds repeats in an episode.

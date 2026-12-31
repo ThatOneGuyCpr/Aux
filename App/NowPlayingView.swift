@@ -215,6 +215,8 @@ struct NowPlayingView: View {
         .buttonStyle(.plain)
         .foregroundStyle(.white.opacity(0.85))
         .frame(height: 44)
+        // Five buttons in a row, so very large text stops growing here.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     @ViewBuilder

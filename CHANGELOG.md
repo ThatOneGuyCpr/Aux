@@ -37,6 +37,8 @@ Everything else
 - Archiving an episode stops its download if one is running, and undoing an archive puts everything back
 - Some symbols in show notes could change between launches, which made every episode look edited
 - A listening goal whose date has passed says so
+- A bookmark made the moment an episode opens still gets its words
+- The player's speed button isn't cut off at very large text sizes
 - Photos picked as show artwork take up far less space
 - Diagnostics no longer reports iOS putting the app to sleep as a freeze, and keeps the reason for a crash
 - Behind the scenes: the player is split into focused files, and new tests tap through the app on every change
