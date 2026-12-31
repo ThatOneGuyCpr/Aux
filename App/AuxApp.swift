@@ -276,6 +276,8 @@ struct RootView: View {
         case "stats":
             router.showingStats = true
         default: break
+        }
+    }
 
     private static func tintWindows(_ color: Color) {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
