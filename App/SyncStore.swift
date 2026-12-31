@@ -122,11 +122,13 @@ actor SyncReader {
                 .filter { have.insert($0.key).inserted }
         }
         // Untouched now, but touched before.
-        let quiet = (try? modelContext.fetch(FetchDescriptor<Episode>(predicate: #Predicate {
-            !$0.isPlayed && $0.position <= 1 && $0.lastPlayedAt == nil && $0.queueOrder == nil && !$0.isStarred && !$0.isArchived
-        }))) ?? []
-        if known.contains(where: { $0.hasPrefix("episode-") }) {
-            episodes += quiet.filter { known.contains(SyncItem.id(.episode, $0.key)) && have.insert($0.key).inserted }
+        let missing = known.filter { $0.hasPrefix("episode-") }.subtracting(episodes.map { SyncItem.id(.episode, $0.key) })
+        if !missing.isEmpty {
+            let everything = (try? modelContext.fetch(FetchDescriptor<Episode>())) ?? []
+            for episode in everything where !have.contains(episode.key) && missing.contains(SyncItem.id(.episode, episode.key)) {
+                have.insert(episode.key)
+                episodes.append(episode)
+            }
         }
 
         let used = Set(episodes.map(\.feedURL))

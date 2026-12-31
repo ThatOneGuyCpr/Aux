@@ -225,7 +225,11 @@ struct SleepIntent: AppIntent {
     @Parameter(title: "Minutes", default: 30, inclusiveRange: (1, 240)) var minutes: Int
 
     static var parameterSummary: some ParameterSummary {
-        When(\.$stop, .equalTo, .minutes) { Summary("Stop after \(\.$minutes) minutes") { \.$stop } } otherwise: { Summary("Stop after \(\.$stop)") }
+        When(\SleepIntent.$stop, .equalTo, StopPoint.minutes) {
+            Summary("Stop after \(\.$minutes) minutes") { \.$stop }
+        } otherwise: {
+            Summary("Stop after \(\.$stop)")
+        }
     }
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
