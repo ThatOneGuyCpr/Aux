@@ -147,7 +147,7 @@ actor SyncReader {
     }
 }
 
-struct PlaylistState: Codable, Equatable {
+struct PlaylistState: Codable {
     var id: String
     var list: LibraryBackup.PlaylistBackup
     init(_ playlist: Playlist) {
@@ -157,7 +157,7 @@ struct PlaylistState: Codable, Equatable {
     }
 }
 
-struct BookmarkState: Codable, Equatable {
+struct BookmarkState: Codable {
     var id: String
     var mark: LibraryBackup.BookmarkBackup
     init(_ bookmark: Bookmark) {
