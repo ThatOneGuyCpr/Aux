@@ -44,4 +44,18 @@ xcrun simctl io "$SIM" enumerate | grep -iE "class|name|size|display" | head -40
 xcrun simctl io "$SIM" screenshot --display=external "$OUT/car-home.png" || echo "no external display"
 screencapture -x "$OUT/desktop.png" || true
 osascript -e 'tell application "System Events" to tell process "Simulator" to get {name, position, size} of every window' || true
+sleep 3
+python3 - <<'PY'
+import glob, json, os
+for f in sorted(glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/Aux*.ips')))[-2:]:
+    head, _, body = open(f).read().partition('\n')
+    d = json.loads(body)
+    print('CRASH', os.path.basename(f), d.get('exception'), d.get('termination'), d.get('asi'))
+    images = d['usedImages']
+    if d.get('lastExceptionBacktrace'):
+        print('last exception:')
+        for fr in d['lastExceptionBacktrace'][:25]: print('  ', images[fr['imageIndex']].get('name'), fr.get('symbol'), fr.get('sourceFile'), fr.get('sourceLine'))
+    t = d['threads'][d['faultingThread']]
+    for fr in t['frames'][:40]: print('  ', images[fr['imageIndex']].get('name'), fr.get('symbol'), fr.get('sourceFile'), fr.get('sourceLine'))
+PY
 exit 0
