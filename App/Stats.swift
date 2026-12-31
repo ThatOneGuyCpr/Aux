@@ -334,7 +334,10 @@ struct StatsView: View {
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
+            }
+            .listSectionSpacing(.compact)
 
+            Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(formatHours(summary.seconds))
                         .font(.system(size: 44, weight: .heavy, design: .rounded))
