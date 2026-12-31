@@ -1,0 +1,40 @@
+== watch
+watch A11C40F1-E571-4703-985B-F74EE299266D
+
+com.auxpod.app.watchkitapp: 18066
+com.auxpod.app.watchkitapp: 19360
+com.auxpod.app.watchkitapp: 21279
+== carplay
+menu item CarPlay of menu External Displays of menu item External Displays of menu I/O of menu bar item I/O of menu bar 1 of application process Simulator
+    Class: Unknown
+    Port Identifier: com.apple.display.captureservice
+    Class: Display
+    Port Identifier: com.apple.framebuffer.display
+    Display class: 0
+        size               = 12753408
+        Pixel size casting = Yes
+    Class: Display
+    Port Identifier: com.apple.framebuffer.display
+    Display class: 1
+        size               = 1536000
+        Pixel size casting = Yes
+    Class: DisplayAdapter
+        Name: CarPlay
+        Pixel Size: {720, 480}
+        Name: TVOut
+        Pixel Size: {800, 480}
+        Name: LCD
+        Pixel Size: {1206, 2622}
+    Class: Accelerator
+    Class: Accelerator
+    Class: LegacyHID
+    Class: StreamProcessor
+    Renderer private name: Apple Software Renderer
+    Class: StreamProcessor
+    Renderer private name: Apple Paravirtual device
+    Class: Audio
+    Class: Unknown
+    Class: Unknown
+Detected file type from extension: PNG
+Wrote screenshot to: /Users/runner/work/Aux/Aux/shots/car-home.png
+com.auxpod.app: 24760
