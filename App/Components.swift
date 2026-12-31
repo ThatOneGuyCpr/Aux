@@ -163,6 +163,13 @@ struct EpisodeActions: View {
         } else if !downloads.isDownloading(episode) && !episode.isBook {
             Button("Download", systemImage: "arrow.down.circle") { downloads.download(episode) }
         }
+        if WatchBridge.shared.hasWatchApp, !episode.isBook {
+            if WatchBridge.shared.picked.contains(episode.key) {
+                Button("Remove from Watch", systemImage: "applewatch.slash") { WatchBridge.shared.remove(episode) }
+            } else {
+                Button("Send to Watch", systemImage: "applewatch.and.arrow.forward") { WatchBridge.shared.send(episode) }
+            }
+        }
         if Transcriber.canTranscribe(episode) {
             if let phase = Transcriber.shared.phase(episode) {
                 if case .failed = phase {

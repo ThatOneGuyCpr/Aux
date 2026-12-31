@@ -67,6 +67,7 @@ final class WidgetFeed {
         // Pictures: only the ones on show, only once each.
         await fillArt(&snapshot)
         guard !Task.isCancelled else { return }
+        WatchBridge.shared.update(snapshot)
 
         // iOS allows a widget a few dozen reloads a day, so ask only when what it draws is different.
         let changes = Self.kinds(from: last, to: snapshot)

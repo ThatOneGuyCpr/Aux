@@ -52,6 +52,7 @@ struct AuxApp: App {
         AuxCore.set(container: container, engine: engine, downloads: downloads)
         ActivityKeeper.shared.cleanUp()
         WidgetFeed.shared.configure(container: container, engine: engine)
+        WatchBridge.shared.start()
     }
 
     var body: some Scene {

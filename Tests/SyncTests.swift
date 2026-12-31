@@ -229,6 +229,25 @@ final class OneTests: XCTestCase {
         XCTAssertEqual(state.ends?.timeIntervalSinceNow ?? 0, 3.3, accuracy: 0.6)
     }
 
+    func testWhatYouPlayOnTheWatchCountsHere() throws {
+        let container = try makeContainer()
+        let episode = Episode(key: "https://x.invalid/w#1")
+        container.mainContext.insert(episode)
+        episode.position = 10
+        episode.lastPlayedAt = .now.addingTimeInterval(-600)
+        let progress = WatchProgress(key: episode.key, position: 900, played: false, at: .now, listened: 0)
+        let back = try XCTUnwrap(WatchLink.unpack(WatchProgress.self, WatchLink.pack(progress)))
+        WatchBridge.take(back, context: container.mainContext, engine: nil)
+        XCTAssertEqual(episode.position, 900)
+        // An older report that arrives late changes nothing.
+        WatchBridge.take(WatchProgress(key: episode.key, position: 5, played: false, at: .now.addingTimeInterval(-3600), listened: 0),
+                         context: container.mainContext, engine: nil)
+        XCTAssertEqual(episode.position, 900)
+        for command in [WatchLink.Command.playPause, .play(key: "a#b"), .speed(1.4), .sleep(minutes: 15)] {
+            XCTAssertEqual(WatchLink.unpack(WatchLink.Command.self, WatchLink.pack(command)), command)
+        }
+    }
+
     func testBackgroundDownloadLabels() throws {
         let task = URLSession.shared.downloadTask(with: try XCTUnwrap(URL(string: "https://x.invalid/a.mp3")))
         task.taskDescription = "https://x.invalid/feed#guid\nwith a break\nfile.mp3"

@@ -4,6 +4,7 @@ options:
   bundleIdPrefix: com.auxpod
   deploymentTarget:
     iOS: "26.0"
+    watchOS: "26.0"
   createIntermediateGroups: true
 
 settings:
@@ -24,6 +25,7 @@ targets:
       - Shared
     dependencies:
       - target: AuxWidgets
+      - target: AuxWatch
     entitlements:
       path: App/Aux.entitlements
       properties:
@@ -97,6 +99,60 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.auxpod.app.widgets
         TARGETED_DEVICE_FAMILY: "1"
+
+  AuxWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - Watch
+      - Shared/AuxShared.swift
+      - Shared/WatchLink.swift
+    dependencies:
+      - target: AuxWatchWidgets
+    entitlements:
+      path: Watch/AuxWatch.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.auxpod.app]
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Aux
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.auxpod.app
+        WKBackgroundModes: [audio]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.auxpod.app.watch
+            CFBundleURLSchemes: [aux]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.auxpod.app.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+
+  AuxWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - WatchWidgets
+      - Shared/AuxShared.swift
+    entitlements:
+      path: WatchWidgets/AuxWatchWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.auxpod.app]
+    info:
+      path: WatchWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Aux
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.auxpod.app.watchkitapp.widgets
+        TARGETED_DEVICE_FAMILY: "4"
 
   # Tests run in the iPhone simulator on GitHub (dev branch). They aren't part of the app.
   AuxTests:

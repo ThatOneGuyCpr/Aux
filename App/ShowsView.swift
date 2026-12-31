@@ -430,6 +430,13 @@ struct SettingsView: View {
                     } label: {
                         Label("iCloud Sync", systemImage: "arrow.trianglehead.2.clockwise.rotate.90.icloud")
                     }
+                    if WatchBridge.shared.hasWatchApp {
+                        NavigationLink {
+                            WatchSettingsView()
+                        } label: {
+                            Label("Apple Watch", systemImage: "applewatch")
+                        }
+                    }
                     NavigationLink {
                         NotificationSettingsView()
                     } label: {
