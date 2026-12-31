@@ -1,0 +1,47 @@
+#!/bin/bash
+# Pictures of what 1.0 adds: widgets, Live Activities, the watch app and CarPlay.
+set -u
+APP=com.auxpod.app
+OUT=${1:-shots}
+P=dd/Build/Products
+mkdir -p "$OUT"
+
+shot() {
+  xcrun simctl terminate booted $APP >/dev/null 2>&1
+  SIMCTL_CHILD_AUX_SCREEN=$2 SIMCTL_CHILD_AUX_SHEET=${3:-} xcrun simctl launch "$SIM" $APP >/dev/null || echo "launch failed: $1"
+  sleep "${WAIT:-6}"
+  xcrun simctl io "$SIM" screenshot "$OUT/$1.png" >/dev/null 2>&1
+}
+xcrun simctl install "$SIM" "$P/Debug-iphonesimulator/Aux.app"
+xcrun simctl status_bar "$SIM" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+WAIT=12 shot widgets widgets
+shot live-activities live
+shot one-settings shows settings
+# A real pair of downloads would need a server, so the sleep timer stands in for Live Activities on the Lock Screen.
+
+echo "== watch"
+W=$(xcrun simctl list devices available | grep -E "Apple Watch (Series|Ultra)" | head -1 | grep -oE '[0-9A-F-]{36}')
+echo "watch $W"
+if [ -n "$W" ]; then
+  xcrun simctl boot "$W" || true
+  xcrun simctl bootstatus "$W" -b | tail -1
+  xcrun simctl install "$W" "$P/Debug-watchsimulator/AuxWatch.app" && for page in 0 1 2; do
+    xcrun simctl terminate "$W" com.auxpod.app.watchkitapp >/dev/null 2>&1
+    SIMCTL_CHILD_AUX_PAGE=$page xcrun simctl launch "$W" com.auxpod.app.watchkitapp
+    sleep 8
+    xcrun simctl io "$W" screenshot "$OUT/watch-$page.png" >/dev/null 2>&1
+  done
+  xcrun simctl shutdown "$W"
+fi
+
+echo "== carplay"
+open -a Simulator --args -CurrentDeviceUDID "$SIM"
+sleep 12
+osascript -e 'tell application "Simulator" to activate' -e 'delay 2' \
+  -e 'tell application "System Events" to tell process "Simulator" to click menu item "CarPlay" of menu 1 of menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1' || echo "menu failed"
+sleep 12
+xcrun simctl io "$SIM" enumerate | grep -iE "class|name|size|display" | head -40
+xcrun simctl io "$SIM" screenshot --display=external "$OUT/car-home.png" || echo "no external display"
+screencapture -x "$OUT/desktop.png" || true
+osascript -e 'tell application "System Events" to tell process "Simulator" to get {name, position, size} of every window' || true
+exit 0

@@ -1,0 +1,42 @@
+name: Extras
+
+# Pictures of the 1.0 parts that need more than the phone: widgets, watch and CarPlay.
+on:
+  push:
+    branches: [one-shots]
+
+concurrency:
+  group: extras
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash Scripts/install-xcodegen.sh
+      - run: xcodegen generate
+      - name: Build and boot
+        run: |
+          ID=$(xcrun simctl list devices available | grep -m1 "iPhone 17e (\|iPhone 17 (" | grep -oE '[0-9A-F-]{36}')
+          echo "SIM=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+          set -o pipefail
+          xcodebuild build -project Aux.xcodeproj -scheme Aux -destination "id=$ID" -derivedDataPath dd CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u
+          ls dd/Build/Products/*
+      - name: Pictures
+        run: bash Scripts/extras.sh shots 2>&1 | tee extras.log
+      - name: Put the pictures on a branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out && for f in shots/*.png; do sips -Z 1700 -s format jpeg -s formatOptions 85 "$f" --out "out/$(basename "${f%.png}").jpg" >/dev/null; done
+          cp *.log out/ 2>/dev/null || true
+          cd out && git init -q -b shots && git add -A
+          git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -qm "Extras ${{ github.sha }}"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" shots:shots-one-extras
