@@ -9,6 +9,13 @@ extension PlayerEngine {
         restoreVolume()
         updateSleepChapter()
         updateShakeWatch()
+        ActivityKeeper.shared.sleepChanged(self)
+    }
+
+    /// Pushes the stop back, from a shake, the Live Activity or the watch.
+    func extendSleepTimer(minutes: Int) {
+        let base = max(secondsUntilSleep ?? 0, 0)
+        setSleepTimer(.at(Date().addingTimeInterval(base + Double(minutes) * 60)))
     }
 
     func setSleepTimer(minutes: Int) {
@@ -64,9 +71,7 @@ extension PlayerEngine {
         lastShake = now
         guard shakeHits >= 2 else { return }
         shakeHits = 0
-        let base = max(secondsUntilSleep ?? 0, 0)
-        sleepTimer = .at(Date().addingTimeInterval(base + 300))
-        restoreVolume()
+        extendSleepTimer(minutes: 5)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 }

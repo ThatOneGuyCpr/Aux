@@ -43,17 +43,28 @@ struct AuxApp: App {
         AdMatcher.shared.configure(container: container, engine: engine)
         BadgeCounts.shared.configure(container: container)
         PendingDeletes.purge()
+        AuxCore.set(container: container, engine: engine, downloads: downloads)
+        ActivityKeeper.shared.cleanUp()
+        WidgetFeed.shared.configure(container: container, engine: engine)
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            root
                 .environment(engine)
                 .environment(downloads)
                 .environment(router)
                 .environment(transfer)
         }
         .modelContainer(container)
+    }
+
+    @ViewBuilder private var root: some View {
+        #if DEBUG
+        if RunMode.screen == "widgets" { WidgetGallery() } else if RunMode.screen == "live" { WidgetGallery(live: true) } else { RootView() }
+        #else
+        RootView()
+        #endif
     }
 }
 
@@ -102,6 +113,9 @@ final class Router {
     var booksPath: [Route] = []
     var searchPath: [Route] = []
     var nowPlayingPresented = false
+    /// Set by a link, picked up by the New tab.
+    var newFilter: NewFilter?
+    var showingStats = false
 
     init() {
         let appearance = Appearance.shared
@@ -183,6 +197,12 @@ struct RootView: View {
             NowPlayingView()
                 .navigationTransition(.zoom(sourceID: "player", in: playerNamespace))
         }
+        .onOpenURL { open($0) }
+        .sheet(isPresented: $router.showingStats) {
+            NavigationStack {
+                StatsView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { router.showingStats = false } } }
+            }
+        }
         .task {
             #if DEBUG
             if RunMode.usesDemoLibrary {
@@ -219,6 +239,28 @@ struct RootView: View {
             default:
                 break
             }
+        }
+    }
+
+    /// Links from widgets and Live Activities.
+    private func open(_ link: URL) {
+        guard link.scheme == "aux" else { return }
+        let id = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value ?? ""
+        router.nowPlayingPresented = false
+        switch link.host() {
+        case "player":
+            if engine.current != nil { router.nowPlayingPresented = true }
+        case "episode":
+            if let episode = AuxLibrary.episode(id, in: context) { router.push(.episode(episode)) }
+        case "show":
+            if let podcast = FeedService.existing(id, in: context) { router.open(podcast) }
+        case "upnext", "new", "downloads":
+            router.newFilter = link.host() == "upnext" ? .upNext : link.host() == "new" ? .new : .downloaded
+            router.newPath = []
+            router.tab = .new
+        case "stats":
+            router.showingStats = true
+        default: break
         }
     }
 

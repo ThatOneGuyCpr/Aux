@@ -3,7 +3,7 @@ name: Test
 # Runs on the dev branch: tests in the simulator, then a picture of every screen.
 on:
   push:
-    branches: [dev, next]
+    branches: [dev, next, one]
 
 concurrency:
   group: test-${{ github.ref_name }}
@@ -43,7 +43,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project Aux.xcodeproj -scheme Aux -destination "id=$SIM" \
-            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|\.swift:[0-9]+:[0-9]+: warning|BUILD (SUCCEEDED|FAILED)" | sort -u || true
+            -derivedDataPath dd CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO 2>&1 | tee build.log | grep -E "error:|\.swift:[0-9]+:[0-9]+: warning|BUILD (SUCCEEDED|FAILED)" | sort -u || true
           grep -q "TEST BUILD SUCCEEDED" build.log
       - name: Test
         id: tests
@@ -51,7 +51,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Aux.xcodeproj -scheme Aux -destination "id=$SIM" \
-            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -only-testing:AuxTests 2>&1 | tee test.log | grep -E "error:|Backup of|Restore took|Test Case .*(passed|failed)|Longest|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Fatal|crash"
+            -derivedDataPath dd CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -only-testing:AuxTests 2>&1 | tee test.log | grep -E "error:|Backup of|Restore took|Test Case .*(passed|failed)|Longest|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Fatal|crash"
       # Up to three tries each: a simulator on a busy shared Mac sometimes misses a tap.
       - name: Tap through the app
         id: taps
@@ -59,7 +59,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Aux.xcodeproj -scheme Aux -destination "id=$SIM" \
-            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -only-testing:AuxUITests -retry-tests-on-failure -test-iterations 3 \
+            -derivedDataPath dd CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -only-testing:AuxUITests -retry-tests-on-failure -test-iterations 3 \
             -resultBundlePath taps.xcresult 2>&1 | tee taps.log | grep -E "error:|Test Case .*(passed|failed)|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Fatal|crash"
       - name: Pictures from the taps
         if: always()

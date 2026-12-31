@@ -1,0 +1,29 @@
+name: Compile
+
+# A quick check that the 1.0 branch still builds, without the hour of tests and pictures.
+on:
+  push:
+    branches: [one-wip]
+
+concurrency:
+  group: compile-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash Scripts/install-xcodegen.sh
+      - run: xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Aux.xcodeproj -scheme Aux -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath dd CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO ONLY_ACTIVE_ARCH=YES 2>&1 | tee build.log | grep -E "error:|\.swift:[0-9]+:[0-9]+: warning|BUILD (SUCCEEDED|FAILED)" | sort -u || true
+          grep -q "TEST BUILD SUCCEEDED" build.log

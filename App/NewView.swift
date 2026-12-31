@@ -15,6 +15,7 @@ enum NewFilter: String, CaseIterable, Identifiable {
 
 struct NewView: View {
     @Environment(\.modelContext) private var context
+    @Environment(Router.self) private var router
     @Query(sort: \Playlist.sortIndex) private var playlists: [Playlist]
     /// A built-in filter's name, or "pl:" plus a playlist's id.
     #if DEBUG
@@ -51,6 +52,11 @@ struct NewView: View {
         .refreshable { await FeedService.refreshAll(context: context) }
         .sheet(isPresented: $creating) {
             PlaylistEditor(playlist: nil) { created in selection = "pl:" + created.id }
+        }
+        .onChange(of: router.newFilter, initial: true) { _, wanted in
+            guard let wanted else { return }
+            selection = wanted.rawValue
+            router.newFilter = nil
         }
         .onChange(of: playlists.map(\.id)) { _, ids in
             if selection.hasPrefix("pl:"), !ids.contains(String(selection.dropFirst(3))) { selection = NewFilter.new.rawValue }

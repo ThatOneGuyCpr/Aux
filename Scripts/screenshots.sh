@@ -39,6 +39,8 @@ WAIT=6 plain first-launch
 plain second-launch
 plain third-launch
 
+shot widgets widgets ""
+shot live-activities live ""
 shot shows shows ""
 shot new new ""
 WAIT=9 shot browse browse ""

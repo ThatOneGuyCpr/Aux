@@ -85,7 +85,11 @@ final class DownloadManager {
         configuration.urlCache = nil
         session = URLSession(configuration: configuration, delegate: relay, delegateQueue: nil)
         relay.onProgress = { [weak self] key, fraction in
-            Task { @MainActor in self?.items[key]?.fraction = fraction }
+            Task { @MainActor in
+                guard let item = self?.items[key] else { return }
+                item.fraction = fraction
+                ActivityKeeper.shared.downloadMoved(key, fraction: fraction, bytes: self?.tasks[key]?.countOfBytesExpectedToReceive)
+            }
         }
         relay.onFinish = { [weak self] key, result in
             Task { @MainActor in self?.finished(key, result) }
@@ -125,6 +129,7 @@ final class DownloadManager {
             order.append(episode.key)
         }
         remember()
+        ActivityKeeper.shared.downloadAsked(episode.key, seconds: episode.duration, art: episode.artwork)
         pump()
     }
 
@@ -142,6 +147,7 @@ final class DownloadManager {
         tasks[key] = nil
         ResumeFiles.delete(key)
         drop(key)
+        ActivityKeeper.shared.downloadCancelled(key)
         pump()
     }
 
@@ -217,6 +223,7 @@ final class DownloadManager {
                 try? FileManager.default.removeItem(at: DownloadPaths.directory.appendingPathComponent(name))
             }
             drop(key)
+            ActivityKeeper.shared.downloadEnded(key, saved: true)
         case .dropped(let reason, let resume):
             if let resume { ResumeFiles.save(resume, key: key) }
             guard item.tries < Self.retryWaits.count else {
@@ -239,6 +246,7 @@ final class DownloadManager {
 
     private func fail(_ item: DownloadItem, _ reason: String) {
         item.phase = .failed(reason)
+        ActivityKeeper.shared.downloadEnded(item.key, saved: false)
         AuxLog.error("Download failed for \(item.title): \(reason)")
         UndoCenter.shared.notify("Couldn't download \(item.title). It's in Downloaded, where you can try again.")
         remember()

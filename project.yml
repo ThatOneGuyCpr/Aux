@@ -9,7 +9,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.13.0"
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Manual
     DEVELOPMENT_TEAM: ""
@@ -21,6 +21,14 @@ targets:
     platform: iOS
     sources:
       - App
+      - Shared
+    dependencies:
+      - target: AuxWidgets
+    entitlements:
+      path: App/Aux.entitlements
+      properties:
+        com.apple.developer.carplay-audio: true
+        com.apple.security.application-groups: [group.com.auxpod.app]
     info:
       path: App/Info.plist
       properties:
@@ -32,6 +40,20 @@ targets:
         UIUserInterfaceStyle: Dark
         # Keeps audio running when the phone locks or the app is backgrounded.
         UIBackgroundModes: [audio]
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        # CarPlay gets its own scene.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            CPTemplateApplicationSceneSessionRoleApplication:
+              - UISceneConfigurationName: CarPlay
+                UISceneClassName: CPTemplateApplicationScene
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CarPlayScene
+        # Links from widgets.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.auxpod.app
+            CFBundleURLSchemes: [aux]
         NSSpeechRecognitionUsageDescription: Aux transcribes episodes on your iPhone so you can read along, search them, and skip ads.
         # Plenty of podcast feeds and enclosures are still plain http.
         NSAppTransportSecurity:
@@ -43,6 +65,29 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Midnight AppIcon-Paper AppIcon-Indigo AppIcon-Gold"
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+
+  AuxWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Shared
+    entitlements:
+      path: Widgets/AuxWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.auxpod.app]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Aux
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.auxpod.app.widgets
+        TARGETED_DEVICE_FAMILY: "1"
 
   # Tests run in the iPhone simulator on GitHub (dev branch). They aren't part of the app.
   AuxTests:

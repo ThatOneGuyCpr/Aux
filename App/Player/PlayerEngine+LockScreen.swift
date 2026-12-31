@@ -52,6 +52,9 @@ extension PlayerEngine {
     }
 
     func updateNowPlaying() {
+        // Whatever changes here also changes the widgets, and when a chapter-end sleep timer will run out.
+        WidgetFeed.shared.changed(soon: true)
+        if sleepTimer != .off { ActivityKeeper.shared.sleepChanged(self) }
         guard let current else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             return
